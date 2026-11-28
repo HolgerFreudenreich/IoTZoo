@@ -374,16 +374,7 @@ public class KnownTopicsDatabaseService : DataServiceBase, IKnownTopicsCrudServi
             NamespaceName = DataTransferService.NamespaceName,
             ProjectName = project.ProjectName,
             Topic = $"{TopicConstants.COUNTDOWN_START}",
-            Description = "Starts or restarts a countdown. Payload: {\"ProjectName\", \"CounterName\", \"Seconds\", \"ReportProgress\"}.",
-            MessageDirection = MessageDirection.Inbound
-        }, allowUpdate: false);
-        await Save(new KnownTopic
-        {
-            ParentKnownTopicId = parentKnownTopic.KnownTopicId,
-            NamespaceName = DataTransferService.NamespaceName,
-            ProjectName = project.ProjectName,
-            Topic = $"{TopicConstants.START_COUNTDOWN}",
-            Description = "Alias for countdown_start.",
+            Description = "Starts or restarts a countdown. Payload: {\"ProjectName\": \"picea\", \"CounterName\": \"counter1\", \"Seconds\": 60, \"ReportProgress\": true}.",
             MessageDirection = MessageDirection.Inbound
         }, allowUpdate: false);
         await Save(new KnownTopic
@@ -392,7 +383,7 @@ public class KnownTopicsDatabaseService : DataServiceBase, IKnownTopicsCrudServi
             NamespaceName = DataTransferService.NamespaceName,
             ProjectName = project.ProjectName,
             Topic = $"{TopicConstants.COUNTDOWN_STATUS}",
-            Description = "Countdown progress. Payload: CountDownData with the remaining Seconds.",
+            Description = "Countdown progress. Payload: CountDownData with the remaining seconds.",
             MessageDirection = MessageDirection.Outbound
         }, allowUpdate: false);
         await Save(new KnownTopic

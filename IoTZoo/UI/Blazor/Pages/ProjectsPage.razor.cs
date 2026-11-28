@@ -16,6 +16,7 @@ using Domain.Interfaces.MQTT;
 using Domain.Interfaces.Timer;
 using Domain.Pocos;
 using IotZoo.Dialogs;
+using IotZoo.Services;
 using Microsoft.AspNetCore.Components;
 using MQTTnet.Protocol;
 using MudBlazor;
@@ -62,6 +63,12 @@ public class ProjectsPageBase : PageBase
 
     [Inject]
     public IDashboardItemsCrudService DashboardItemsService { get; set; } = null!;
+
+    [Inject]
+    protected VirtualEsp32Manager VirtualSimulator { get; set; } = null!;
+
+    [Inject]
+    protected VirtualEsp32Store VirtualStore { get; set; } = null!;
 
     protected List<Project>? Projects
     {
@@ -426,6 +433,7 @@ public class ProjectsPageBase : PageBase
 
         if (allRetainedMessagesRemovedFromBroker)
         {
+            await VirtualSimulator.StopProjectAsync(project.ProjectName);
             await CronService.StopProjectCronJobs(project);
             foreach (KnownMicrocontroller microcontroller in microcontrollers)
             {
@@ -442,6 +450,8 @@ public class ProjectsPageBase : PageBase
                 await KnownTopicsService.Delete(knownTopic);
             }
             await ProjectDatabaseService.Delete(project);
+            foreach (var virtualController in (await VirtualStore.GetAllAsync()).Where(item => item.ProjectName == project.ProjectName))
+                await VirtualStore.DeleteAsync(virtualController.MacAddress);
             Snackbar.Add("The project is deleted!", Severity.Success);
             Snackbar.Add("Be aware of if you start a microcontroller which has this project name configured, than the project will be recreated automatically!", Severity.Warning);
         }

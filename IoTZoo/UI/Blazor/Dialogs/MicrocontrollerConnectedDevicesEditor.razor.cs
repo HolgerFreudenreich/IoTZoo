@@ -13,7 +13,6 @@
 using Domain.Interfaces;
 using Domain.Pocos;
 using Microsoft.AspNetCore.Components;
-using MQTTnet;
 using MudBlazor;
 using System.Reflection;
 
@@ -23,34 +22,76 @@ public class MicrocontrollerConnectedDevicesEditorBase : EditorBase, IDisposable
 {
     protected string BaseTopic { get; set; } = null!;
 
-    [Inject]
+    [Parameter, EditorRequired]
     public IMicrocontrollerService MicrocontrollerService { get; set; } = null!;
 
     [Parameter]
     public KnownMicrocontroller Microcontroller { get; set; } = null!;
+
+    protected IReadOnlyDictionary<string, bool>? SupportedDevices { get; private set; }
+    protected bool RequestFailed { get; private set; }
+    protected bool DeviceConfigReceived { get; private set; }
+    private bool disposed;
+
+    protected bool IsDeviceUnavailable(string capability) =>
+        !DeviceConfigReceived || SupportedDevices is null || !SupportedDevices.TryGetValue(capability, out bool supported) || !supported;
 
     protected override async Task OnInitializedAsync()
     {
         DialogTitle = "Connected Devices";
         BaseTopic = MicrocontrollerService.GetBaseTopic(Microcontroller);
         HashCode = GetHashCodeBase64(Microcontroller);
-        MicrocontrollerService.OnMqttConnected -= MicrocontrollerService_ConnectedAsync;
-        MicrocontrollerService.OnMqttConnected += MicrocontrollerService_ConnectedAsync;
+        MicrocontrollerService.OnReceivedAliveMessage += MicrocontrollerService_OnReceivedAliveMessage;
+        MicrocontrollerService.OnReceivedDeviceConfig += MicrocontrollerService_OnReceivedDeviceConfig;
+        MicrocontrollerService.ConnectedDevicesList.Clear();
 
         await base.OnInitializedAsync();
+        await RequestControllerDataAsync();
     }
 
-    private void MicrocontrollerService_ConnectedAsync(MqttClientConnectedEventArgs arg)
+    protected async Task RequestControllerDataAsync()
     {
-        MicrocontrollerService.OnReceivedDeviceConfig -= MicrocontrollerService_OnReceivedDeviceConfig;
-        MicrocontrollerService.OnReceivedDeviceConfig += MicrocontrollerService_OnReceivedDeviceConfig;
+        try
+        {
+            if (!DeviceConfigReceived)
+                await MicrocontrollerService.RequestDeviceConfiguration(Microcontroller);
+            await MicrocontrollerService.RequestAliveMessageAsync(Microcontroller);
+            RequestFailed = false;
+        }
+        catch (Exception exception)
+        {
+            RequestFailed = true;
+            Logger.LogError(exception, "Could not request device configuration and capabilities for microcontroller {MacAddress}.", Microcontroller.MacAddress);
+            Snackbar.Add($"Could not request device configuration and capabilities: {exception.GetBaseException().Message}", Severity.Error);
+        }
+        if (!disposed) await InvokeAsync(StateHasChanged);
+    }
 
-        MicrocontrollerService.RequestDeviceConfiguration(Microcontroller);
+    private void MicrocontrollerService_OnReceivedAliveMessage(AliveMessage message)
+    {
+        if (message.Microcontroller is null ||
+            !string.Equals(message.Microcontroller.MacAddress, Microcontroller.MacAddress, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(message.Microcontroller.ProjectName, Microcontroller.ProjectName, StringComparison.Ordinal))
+            return;
+
+        _ = InvokeAsync(() =>
+        {
+            if (disposed) return;
+            SupportedDevices = message.SupportedDevices is null
+                ? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, bool>(message.SupportedDevices, StringComparer.OrdinalIgnoreCase);
+            StateHasChanged();
+        });
     }
 
     private void MicrocontrollerService_OnReceivedDeviceConfig(List<ConnectedDevice> connectedDevices)
     {
-        InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            if (disposed) return;
+            DeviceConfigReceived = true;
+            StateHasChanged();
+        });
     }
 
     private const string DeviceWiredMessage = "Ensure that the device is correctly wired!";
@@ -249,7 +290,8 @@ public class MicrocontrollerConnectedDevicesEditorBase : EditorBase, IDisposable
 
     public void Dispose()
     {
-        MicrocontrollerService.OnMqttConnected -= MicrocontrollerService_ConnectedAsync;
+        disposed = true;
+        MicrocontrollerService.OnReceivedAliveMessage -= MicrocontrollerService_OnReceivedAliveMessage;
         MicrocontrollerService.OnReceivedDeviceConfig -= MicrocontrollerService_OnReceivedDeviceConfig;
     }
 }

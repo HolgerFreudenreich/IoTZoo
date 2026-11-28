@@ -91,6 +91,8 @@ builder.Services.AddSingleton<ISettingsCrudService, SettingsDatabaseService>();
 builder.Services.AddScoped<IAppLockService, AppLockService>();
 builder.Services.AddSingleton<IUnlockAttemptTracker, UnlockAttemptTracker>();
 builder.Services.AddSingleton<IProjectCrudService, ProjectDatabaseService>();
+builder.Services.AddSingleton<VirtualEsp32Store>();
+builder.Services.AddSingleton<VirtualEsp32Manager>();
 builder.Services.AddTransient<IMicrocontrollerService, MicrocontrollerService>();
 builder.Services.AddSingleton<IKnownTopicsCrudService, KnownTopicsDatabaseService>();
 builder.Services.AddSingleton<IScriptCrudService, ScriptDatabaseService>();

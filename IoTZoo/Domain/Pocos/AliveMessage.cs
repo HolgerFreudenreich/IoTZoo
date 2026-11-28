@@ -15,4 +15,6 @@ namespace Domain.Pocos;
 public class AliveMessage
 {
    public KnownMicrocontroller Microcontroller { get; set; } = null!;
+
+   public Dictionary<string, bool>? SupportedDevices { get; set; }
 }

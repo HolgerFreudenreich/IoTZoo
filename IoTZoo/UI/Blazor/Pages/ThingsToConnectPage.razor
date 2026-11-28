@@ -739,11 +739,6 @@
                      Description="Starts a countdown"
                      ExamplePayload="{ &quot;ProjectName&quot;: &quot;picea&quot;, &quot;CounterName&quot;: &quot;Counter1&quot;, &quot;Seconds&quot;: 10, &quot;ReportProgress&quot;: true }">
 </KnownTopicComponent>
-<KnownTopicComponent MessageDirection="MessageDirection.Outbound"
-                     Topic=@($"<Namespace>/<Project>/{TopicConstants.START_COUNTDOWN}")
-                     Description="Alias for countdown_start"
-                     ExamplePayload="{ &quot;ProjectName&quot;: &quot;picea&quot;, &quot;CounterName&quot;: &quot;Counter1&quot;, &quot;Seconds&quot;: 10, &quot;ReportProgress&quot;: true }">
-</KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic=@($"<Namespace>/<Project>/{TopicConstants.COUNTDOWN_STATUS}")
                      Description="countdown status"

@@ -1,6 +1,7 @@
 ﻿@page "/KnownTopics"
 
 @using Domain.Pocos
+@using IotZoo.Components
 
 @inherits KnownTopicsPageBase
 
@@ -165,7 +166,7 @@
          <MudTd DataLabel="MessageDirection">@context.MessageDirection</MudTd>
          <MudTd DataLabel="Topic">@context.FullQualifiedTopic</MudTd>
          <MudTd DataLabel="Description">@context.Description</MudTd>
-         <MudTd DataLabel="LastPayload">@context.LastPayload</MudTd>
+         <MudTd DataLabel="LastPayload"><JsonTreeView Json="@context.LastPayload" ShowNonJsonAsText="true" ShowNumbersAsText="true" ExpandLevels="1" /></MudTd>
          <MudTd DataLabel="LastPayloadDateTime">@(context.PayloadUpdatedAt == null ? "never" : context.PayloadUpdatedAt?.ToLocalTime())</MudTd>
          <MudTd DataLabel="LastPayload">@context.KeepHistory</MudTd>
       </RowTemplate>

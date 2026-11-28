@@ -1,0 +1,85 @@
+@page "/VirtualESP32Simulator"
+
+@using Domain.Pocos
+@using IotZoo.Components
+
+@inherits VirtualEsp32SimulatorPageBase
+
+<MudText Typo="Typo.h3">Virtual ESP32 Simulator</MudText>
+<MudText>This simulates an IoTZoo-compatible device over MQTT. It does not emulate ESP32 firmware, CPU, Wi-Fi, or GPIO.</MudText>
+<br />
+<MudStack Row="true" AlignItems="AlignItems.Center">
+   <MudSelect T="Project"
+              Label="Project"
+              Value="SelectedProject"
+              ValueChanged="SelectedProjectChanged"
+              Disabled="@IsChanging"
+              Style="max-width: 350px">
+      @foreach (var project in Projects)
+      {
+         <MudSelectItem Value="@project">@project.ProjectName</MudSelectItem>
+      }
+   </MudSelect>
+   <MudSelect T="string" Label="Virtual ESP32" @bind-Value="SelectedMacAddress"
+              Disabled="@(IsChanging || SelectedProject is null)" Style="min-width: 250px">
+      <MudSelectItem Value="@string.Empty">New virtual ESP32</MudSelectItem>
+      @foreach (var controller in VirtualControllers)
+      {
+         <MudSelectItem Value="@controller.MacAddress" Disabled="@Simulator.IsStarted(controller.MacAddress)">@controller.MacAddress @(Simulator.IsStarted(controller.MacAddress) ? "(running)" : "")</MudSelectItem>
+      }
+   </MudSelect>
+   <MudButton Color="Color.Primary"
+              Variant="Variant.Filled"
+              Disabled="@(IsChanging || LoadFailed || SelectedProject is null || (!string.IsNullOrEmpty(SelectedMacAddress) && Simulator.IsStarted(SelectedMacAddress)))"
+              OnClick="StartAsync">Start virtual ESP32</MudButton>
+</MudStack>
+<MudText Typo="Typo.body2">Select a saved virtual ESP32 to restart it with its MAC address and device configuration. Multiple virtual ESP32s can run simultaneously, including in different projects.</MudText>
+<MudText Typo="Typo.body2">Older virtual ESP32 entries created before configurations were saved can be restarted, but their devices must be configured again.</MudText>
+<br />
+@foreach (var instance in Simulator.Instances)
+{
+   <MudDivider Class="my-4" />
+   <MudStack Row="true" AlignItems="AlignItems.Center">
+      <MudText Typo="Typo.h5">@instance.MacAddress (@instance.ProjectName)</MudText>
+      <MudButton Color="Color.Error" Variant="Variant.Outlined" Disabled="@IsChanging" OnClick="@(() => StopAsync(instance))">Stop</MudButton>
+   </MudStack>
+   @if (instance.IsRunning)
+   {
+      <MudAlert Severity="Severity.Success">Connected to MQTT.</MudAlert>
+   }
+   else
+   {
+      <MudAlert Severity="Severity.Warning">The MQTT connection was lost. Stop the simulator and start it again to reconnect.</MudAlert>
+   }
+   <MudText Typo="Typo.body2">MQTT base topic: @instance.BaseTopic</MudText>
+   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure a TM1637 4- or 6-digit display and save the configuration. Its time and number topics are registered automatically.</MudText>
+   <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
+   @if (instance.RegistrationError is not null)
+   {
+      <MudAlert Severity="Severity.Error">@instance.RegistrationError</MudAlert>
+   }
+   <br />
+   @foreach (var display in instance.DisplayValues.OrderBy(item => item.Key))
+   {
+      <MudPaper Class="pa-4" Style="max-width: 500px">
+         <TM1637_4Display Value="@display.Value" Label="@($"Virtual TM1637 #{display.Key}")" />
+         <MudText>Time topic: @instance.GetDisplayTimeTopic(display.Key)</MudText>
+         <MudText>Number topic: @instance.GetDisplayNumberTopic(display.Key)</MudText>
+         <MudText>Last received value: @display.Value</MudText>
+      </MudPaper>
+   }
+   @foreach (var display in instance.Display6Values.OrderBy(item => item.Key))
+   {
+      <MudPaper Class="pa-4" Style="max-width: 650px">
+         <TM1637_6Display Value="@display.Value" Label="@($"Virtual TM1637-6 #{display.Key}")" />
+         <MudText>Time topic: @instance.GetDisplay6TimeTopic(display.Key)</MudText>
+         <MudText>Number topic: @instance.GetDisplay6NumberTopic(display.Key)</MudText>
+         <MudText>Last received value: @display.Value</MudText>
+      </MudPaper>
+   }
+   <MudText Typo="Typo.body2">Configured devices received: @instance.ConnectedDevices.Count</MudText>
+}
+@if (Simulator.Instances.Count == 0)
+{
+   <MudAlert Severity="Severity.Info">No virtual ESP32 is running. Start one to register a simulated device with IoTZoo.</MudAlert>
+}

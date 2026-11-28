@@ -36,9 +36,9 @@ namespace UnitTests;
 public class CountDownTests
 {
     [Theory]
-    [InlineData("countdown_start")]
-    [InlineData("start_countdown")]
-    public async Task StartTopicsCreateCountdown(string topic)
+    [InlineData("countdown_start", true)]
+    [InlineData("start_countdown", false)]
+    public async Task OnlyCountdownStartCreatesCountdown(string topic, bool shouldStart)
     {
         var dataTransfer = new Mock<IDataTransferService>();
         dataTransfer.SetupGet(x => x.NamespaceName).Returns("iotzoo");
@@ -66,7 +66,11 @@ public class CountDownTests
 
         factory.Verify(x => x.Create(It.Is<CountDownData>(data =>
             data.ProjectName == "picea" && data.CounterName == "ClearVorne" &&
-            data.Seconds == 20 && data.ReportProgress)), Times.Once);
+            data.Seconds == 20 && data.ReportProgress)), shouldStart ? Times.Once() : Times.Never());
+        if (!shouldStart)
+        {
+            factory.Verify(x => x.Create(It.IsAny<CountDownData>()), Times.Never);
+        }
     }
 
     [Theory]

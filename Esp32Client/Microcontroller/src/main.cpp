@@ -549,10 +549,25 @@ void addSupportedDevicesNestedJsonObject(JsonDocument* jsonDocument)
 #else
     jsonObjectSupportedDevices["HC-SR501"] = false;
 #endif
-#ifdef USE_HC_SR501
+#ifdef USE_RD_03D
     jsonObjectSupportedDevices["RD-03D"] = true;
 #else
     jsonObjectSupportedDevices["RD-03D"] = false;
+#endif
+#ifdef USE_OLED_SSD1306
+    jsonObjectSupportedDevices["OLED_SSD1306"] = true;
+#else
+    jsonObjectSupportedDevices["OLED_SSD1306"] = false;
+#endif
+#ifdef USE_STEPPER_MOTOR
+    jsonObjectSupportedDevices["STEPPER_MOTOR"] = true;
+#else
+    jsonObjectSupportedDevices["STEPPER_MOTOR"] = false;
+#endif
+#if defined(USE_WS2818) && defined(USE_WS2818_PIXEL_MATRIX)
+    jsonObjectSupportedDevices["WS2818_PIXEL_MATRIX"] = true;
+#else
+    jsonObjectSupportedDevices["WS2818_PIXEL_MATRIX"] = false;
 #endif
 #ifdef USE_REST_SERVER
     jsonObjectSupportedDevices["RestServer"] = true;

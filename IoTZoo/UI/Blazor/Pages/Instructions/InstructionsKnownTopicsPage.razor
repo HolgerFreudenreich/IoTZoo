@@ -43,7 +43,7 @@
 
 <MudText Typo="Typo.h6" Class="mt-4">Countdown</MudText>
 <ul>
-   <li><code>countdown_start</code> and <code>start_countdown</code> — start or restart a countdown. Example payload: <code>{"ProjectName":"MyProject","CounterName":"Kitchen","Seconds":30,"ReportProgress":true}</code>.</li>
+   <li><code>countdown_start</code> — start or restart a countdown. Example payload: <code>{"ProjectName":"MyProject","CounterName":"Kitchen","Seconds":30,"ReportProgress":true}</code>.</li>
    <li><code>countdown_status</code> — JSON countdown data, including the remaining <code>Seconds</code>; progress is published each second when <code>ReportProgress</code> is true.</li>
    <li><code>countdown_finished</code> — published when the countdown reaches zero; the payload is the counter name.</li>
 </ul>

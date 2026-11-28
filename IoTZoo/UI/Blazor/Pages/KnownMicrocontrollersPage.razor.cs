@@ -15,6 +15,7 @@ using Domain.Interfaces.Crud;
 using Domain.Pocos;
 using Domain.Services.Timer;
 using IotZoo.Dialogs;
+using IotZoo.Services;
 using Microsoft.AspNetCore.Components;
 using MQTTnet;
 using MudBlazor;
@@ -35,6 +36,12 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 
     [Inject]
     public IProjectCrudService ProjectDatabaseService { get; set; } = null!;
+
+    [Inject]
+    protected VirtualEsp32Manager VirtualSimulator { get; set; } = null!;
+
+    [Inject]
+    protected VirtualEsp32Store VirtualStore { get; set; } = null!;
 
     protected List<Project> ProjectsCatalog { get; private set; } = new();
 
@@ -250,7 +257,11 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
         {
             var options = GetDialogOptions();
 
-            var parameters = new DialogParameters { ["Microcontroller"] = microcontroller };
+            var parameters = new DialogParameters
+            {
+                ["Microcontroller"] = microcontroller,
+                ["MicrocontrollerService"] = MicrocontrollerService
+            };
             IsEditorOpen = true;
             var dialog = await this.DialogService.ShowAsync<MicrocontrollerConnectedDevicesEditor>("Edit Connected Devices",
                                                                                                    parameters,
@@ -279,7 +290,25 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
             return;
         }
 
-        await MicrocontrollerService.Delete(microcontroller);
+        try
+        {
+            if (microcontroller.FirmwareVersion == "virtual")
+                await VirtualSimulator.StopIfMatchesAsync(microcontroller.MacAddress);
+            if (await MicrocontrollerService.Delete(microcontroller))
+            {
+                if (microcontroller.FirmwareVersion == "virtual")
+                    await VirtualStore.DeleteAsync(microcontroller.MacAddress);
+            }
+            else
+            {
+                Snackbar.Add("Could not delete the microcontroller completely.", Severity.Error);
+            }
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not delete microcontroller {MacAddress}.", microcontroller.MacAddress);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
         await LoadData();
     }
 

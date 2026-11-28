@@ -48,9 +48,12 @@
 <br />
 <MudText>
    Every minute the built-in topic timer/every_minute is fired.
-   topic iotzoo/example1/esp32/08:D1:F9:E0:31:78/tm1637_4/0/time is fired with the time as payload.
+   <br/>
+   Topic iotzoo/example1/esp32/08:D1:F9:E0:31:78/tm1637_4/0/time is fired with a JSON payload which contains the time.
    <br />
-   with the JSONPath notation $['&lt;PropertyName&gt;'].
+   With the JSONPath notation $['&lt;PropertyName&gt;'] you can access specific properties of the JSON payload.
+   <br/>
+   Here we want the time, so we access $['TimeShort'] from the payload { "DateTime": "25.01.2025 17:32:00", "Time": "17:32:00", "TimeShort": "17:32" }.
 </MudText>
 <br />
 <br />

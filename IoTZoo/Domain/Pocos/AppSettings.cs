@@ -113,6 +113,8 @@ public class AppSettings
         set;
     } = DatabaseType.Sqlite;
 
+    public string VirtualEsp32DataDirectory { get; set; } = string.Empty;
+
     public string MqttPasswordEncryptionKey
     {
         get;

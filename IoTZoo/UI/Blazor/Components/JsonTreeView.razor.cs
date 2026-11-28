@@ -16,10 +16,16 @@ using MudBlazor;
 
 namespace IotZoo.Components;
 
-public partial class JsonTreeView : ComponentBase
+public partial class JsonTreeView : ComponentBase, IDisposable
 {
    [Parameter]
    public string? Json { get; set; }
+
+   [Parameter]
+   public bool ShowNonJsonAsText { get; set; }
+
+   [Parameter]
+   public bool ShowNumbersAsText { get; set; }
 
    // Nodes up to this depth are initially expanded.
    [Parameter]
@@ -58,6 +64,8 @@ public partial class JsonTreeView : ComponentBase
          errorMessage = $"Invalid JSON: {ex.Message}";
       }
    }
+
+   public void Dispose() => document?.Dispose();
 
    private RenderFragment RenderNode(string? name, JsonElement element, int level) => builder =>
    {
