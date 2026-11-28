@@ -17,7 +17,7 @@ namespace IotZoo
 {
     Settings::Settings()
     {
-        Serial.println("Constructor Settings");
+        debug("Constructor Settings");
 
         if (!preferences.begin(NamespaceNameConfig)) // create namespace config if it does not exist yet.
         {

@@ -241,6 +241,7 @@ namespace IotZoo
 
     void LcdDisplay::updateLcd(uint8_t column, uint8_t row, const String& text)
     {
+        debug("updateLcd called with column: " + String(column) + ", row: " + String(row) + ", text: " + text);
         if (column >= cols || row >= rows)
         {
             return;
@@ -266,22 +267,22 @@ namespace IotZoo
     void LcdDisplay::subscribeSetLcd160xData()
     {
         String topicLcd160x = getBaseTopic() + "/lcd160x/" + getDeviceIndex();
-        Serial.println("Subscribe Topic " + topicLcd160x);
+        debug("Subscribe Topic " + topicLcd160x);
         mqttClient->subscribe(topicLcd160x, [=](const String& json) { setLcd160xData(json); });
     }
 
     void LcdDisplay::subscribeSetBacklight()
     {
         String topicLcd160x = getBaseTopic() + "/lcd160x/" + getDeviceIndex() + "/backlight";
-        Serial.println("Subscribe Topic " + topicLcd160x);
+        debug("Subscribe Topic " + topicLcd160x);
         mqttClient->subscribe(topicLcd160x, [=](const String& rawData) { setBacklightStatus(rawData); });
     }
 
     void LcdDisplay::subscribeClear()
     {
         String topicLcd160x = getBaseTopic() + "/lcd160x/" + getDeviceIndex() + "/clear";
-        Serial.println("Subscribe Topic " + topicLcd160x);
-        mqttClient->subscribe(topicLcd160x, [=](const String& rawData) { clear(); });
+        debug("Subscribe Topic " + topicLcd160x);
+        mqttClient->subscribe(topicLcd160x, [this](const String& rawData) { clear(); });
     }
 } // namespace IotZoo
 

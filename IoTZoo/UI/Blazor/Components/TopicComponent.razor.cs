@@ -67,7 +67,47 @@ public partial class TopicComponent : ComponentBase
     [Parameter]
     public EventCallback OnEdit { get; set; }
 
-    private string GaugeStyle => $"width:calc(100% - 24px); height:{GaugeSettings.Height}px; font-size:{FontSize}px;";
+    [Parameter]
+    public bool LcdBacklight { get; set; } = true;
+
+    [Parameter]
+    public string? ToggleCommandMessage { get; set; }
+
+    [Parameter]
+    public DateTime? ToggleCommandReceipt { get; set; }
+
+    private string? lastLcdPayload;
+    private DateTime? lastLcdTimestamp;
+    private string? lcdTopic;
+    private TopicDisplayType lcdDisplayType;
+    private bool lcdPayloadInvalid;
+
+    protected override void OnParametersSet()
+    {
+        if (lcdTopic != Topic || lcdDisplayType != DisplayType)
+        {
+            lcdTopic = Topic;
+            lcdDisplayType = DisplayType;
+            lastLcdPayload = null;
+            lastLcdTimestamp = null;
+        }
+        lcdPayloadInvalid = false;
+        if (DisplayType is TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004 &&
+            (Message.Length != 0 || DateOfReceipt is not null))
+        {
+            if (LcdDisplayBase.IsValidPayload(Message))
+            {
+                lastLcdPayload = Message;
+                lastLcdTimestamp = DateOfReceipt;
+            }
+            else
+            {
+                lcdPayloadInvalid = true;
+            }
+        }
+    }
+
+    private string GaugeStyle => $"width:calc(100% - 24px); height:{GaugeSettings.Height}px; font-size:{FontSize}px; --rz-gauge-scale-font-size:{FontSize}px;";
 
     private double GaugeValue => double.TryParse(Message, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : 0;
 

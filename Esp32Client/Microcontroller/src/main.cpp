@@ -21,6 +21,10 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#if defined(ARDUINO_ARCH_ESP32)
+#include <esp_mac.h>
+#endif
+#include <cstdio>
 #include <list>
 
 #ifdef ERASE_FLASH
@@ -202,7 +206,22 @@ void restart()
 String getMacAddress()
 {
     // It would be even possible to set the MAC address!
+#if defined(ARDUINO_ARCH_ESP32)
+    uint8_t mac[6];
+    esp_err_t result = esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    if (result != ESP_OK)
+    {
+        debug("Failed to read ESP32 station MAC address. Error: " << result);
+        return "";
+    }
+
+    char formattedMac[18];
+    snprintf(formattedMac, sizeof(formattedMac), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    macAddress = formattedMac;
+#else
+    WiFi.mode(WIFI_STA);
     macAddress = WiFi.macAddress();
+#endif
     macAddress.toLowerCase();
     debug("MAC: " << macAddress);
     return macAddress;
@@ -530,10 +549,25 @@ void addSupportedDevicesNestedJsonObject(JsonDocument* jsonDocument)
 #else
     jsonObjectSupportedDevices["HC-SR501"] = false;
 #endif
-#ifdef USE_HC_SR501
+#ifdef USE_RD_03D
     jsonObjectSupportedDevices["RD-03D"] = true;
 #else
     jsonObjectSupportedDevices["RD-03D"] = false;
+#endif
+#ifdef USE_OLED_SSD1306
+    jsonObjectSupportedDevices["OLED_SSD1306"] = true;
+#else
+    jsonObjectSupportedDevices["OLED_SSD1306"] = false;
+#endif
+#ifdef USE_STEPPER_MOTOR
+    jsonObjectSupportedDevices["STEPPER_MOTOR"] = true;
+#else
+    jsonObjectSupportedDevices["STEPPER_MOTOR"] = false;
+#endif
+#if defined(USE_WS2818) && defined(USE_WS2818_PIXEL_MATRIX)
+    jsonObjectSupportedDevices["WS2818_PIXEL_MATRIX"] = true;
+#else
+    jsonObjectSupportedDevices["WS2818_PIXEL_MATRIX"] = false;
 #endif
 #ifdef USE_REST_SERVER
     jsonObjectSupportedDevices["RestServer"] = true;

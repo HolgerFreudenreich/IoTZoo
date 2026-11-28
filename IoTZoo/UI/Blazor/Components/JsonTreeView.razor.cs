@@ -1,13 +1,31 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
 namespace IotZoo.Components;
 
-public partial class JsonTreeView : ComponentBase
+public partial class JsonTreeView : ComponentBase, IDisposable
 {
    [Parameter]
    public string? Json { get; set; }
+
+   [Parameter]
+   public bool ShowNonJsonAsText { get; set; }
+
+   [Parameter]
+   public bool ShowNumbersAsText { get; set; }
 
    // Nodes up to this depth are initially expanded.
    [Parameter]
@@ -46,6 +64,8 @@ public partial class JsonTreeView : ComponentBase
          errorMessage = $"Invalid JSON: {ex.Message}";
       }
    }
+
+   public void Dispose() => document?.Dispose();
 
    private RenderFragment RenderNode(string? name, JsonElement element, int level) => builder =>
    {

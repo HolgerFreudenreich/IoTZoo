@@ -1,7 +1,14 @@
 ﻿@page "/TestPage"
 
+@using IotZoo.Components
+
 @inherits TestPageBase
 
+<MudButton Href="VirtualESP32Simulator" StartIcon="@Icons.Material.Filled.DeveloperBoard" Variant="Variant.Outlined" Color="Color.Primary">
+   Virtual ESP32 Simulator
+</MudButton>
+<br />
+<br />
 <MudStack Row="true">
    <MudTextField @bind-Value="@Expression"
                  Immediate="true"
@@ -45,3 +52,34 @@
    <br />
    <IotZoo.Components.JsonTreeView Json="@JsonText" ExpandLevels="2" />
 </MudPaper>
+<br />
+<TM1637_4Display Value="1.234" LeadingZeros="true" />
+<TM1637_4Display Value="1234" LeadingZeros="true" />
+<TM1637_4Display Value="12:34" />
+<br />
+<TM1637_6Display Value="123.456" LeadingZeros="false" />
+<TM1637_6Display Value="1974" LeadingZeros="true" />
+<TM1637_6Display Value="123456" LeadingZeros="false" />
+<TM1637_6Display Value="123456" LeadingZeros="false" ShowConnections="false" />
+<TM1637_6Display Value="12:34:12" Label="Time" />
+<br />
+<TM1637_6Display Value="12:34:12" Label="Time" />
+<Lcd1602Display Value="Holger Freudenreich"></Lcd1602Display>
+<br />
+<Esp32 Width="200" />
+<Esp32 Width="200" ShowBottom="true" />
+<br />
+<MudStack>
+   <TM1637_6Display Value="12:34:12" Label="Time" Width="500" ShowConnections="true"></TM1637_6Display>
+   <Lcd1602Display Value="Holger Freudenreich" Width="500" ShowConnections="true" Label="IoT Zoo"></Lcd1602Display>
+   <Lcd1604Display Value="äöü ÖÄÜ ß é @@€µ Example Text" ShowConnections="true" Label="IoT Zoo 16x04"></Lcd1604Display>
+   <Lcd2004Display Backlight="false"
+                   Payload="[{&quot;clear&quot;:true,&quot;text&quot;:&quot;IoT Zoo Line 1&quot;,&quot;x&quot;:1,&quot;y&quot;:0},{&quot;text&quot;:&quot;IoT Zoo Line 2&quot;,&quot;x&quot;:1,&quot;y&quot;:1},{&quot;text&quot;:&quot;IoT Zoo Line 3&quot;,&quot;x&quot;:1,&quot;y&quot;:2},{&quot;text&quot;:&quot;IoT Zoo Line 4&quot;,&quot;x&quot;:1,&quot;y&quot;:3}]" ShowConnections="true" Label="IoT Zoo 20x04">
+   </Lcd2004Display>
+   <Lcd2004Display Backlight="true"
+                   Payload="[{&quot;clear&quot;:true,&quot;text&quot;:&quot;IoT Zoo Line 1&quot;,&quot;x&quot;:1,&quot;y&quot;:0},{&quot;text&quot;:&quot;IoT Zoo Line 2&quot;,&quot;x&quot;:1,&quot;y&quot;:1},{&quot;text&quot;:&quot;IoT Zoo Line 3&quot;,&quot;x&quot;:1,&quot;y&quot;:2},{&quot;text&quot;:&quot;IoT Zoo Line 4&quot;,&quot;x&quot;:1,&quot;y&quot;:3}]" ShowConnections="true" Label="IoT Zoo 20x04">
+   </Lcd2004Display>
+</MudStack>
+<ToggleButton Label="Toggle" />
+<SwitchButton Label="Switch" />
+

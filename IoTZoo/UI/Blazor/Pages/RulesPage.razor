@@ -1,6 +1,7 @@
 ﻿@page "/Rules"
 
 @using Domain.Pocos
+@using IotZoo.Components
 
 @inherits RulesPageBase
 
@@ -181,7 +182,7 @@
 @*       <MudTd DataLabel="Expression">@context.ExpressionEvaluationProtocol</MudTd> *@
       <MudTd DataLabel="ExpressionEvaluationResult">@context.ExpressionEvaluationResult</MudTd>
       <MudTd DataLabel="TargetTopicFullQualified">@context.TargetTopicFullQualified</MudTd>
-      <MudTd DataLabel="Target Payload">@context.TargetPayload</MudTd>
+      <MudTd DataLabel="Target Payload"><JsonTreeView Json="@context.TargetPayload" ShowNonJsonAsText="true" ShowNumbersAsText="true" ExpandLevels="1" /></MudTd>
       <MudTd DataLabel="Priority">@context.Priority</MudTd>
       <MudTd DataLabel="TriggerCondition">@context.TriggerCondition</MudTd>
       <MudTd DataLabel="Delay [ms]">@context.DelayMs</MudTd>

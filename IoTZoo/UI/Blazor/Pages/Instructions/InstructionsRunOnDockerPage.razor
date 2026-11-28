@@ -80,4 +80,5 @@
 <MudText>http://&lt;url_of_your_raspberrypi&gt;:8085</MudText>
 <br />
 <br />
-<MudText>Note: The SQLite databases are stored in the Docker volume "iotzoo_databases". They are not lost when a newer version is copied to the Raspberry Pi and started again with "docker compose up -d --build". They are only deleted by "docker compose down -v" or "docker volume rm".</MudText>
+<MudText>Note: The SQLite databases and virtual ESP32 definitions are stored in the Docker volume "iotzoo_databases". They are not lost when a newer version is copied to the Raspberry Pi and started again with "docker compose up -d --build". They are only deleted by "docker compose down -v" or "docker volume rm".</MudText>
+<MudText>The virtual ESP32 definitions are stored in a VirtualEsp32 directory beside the settings database. AppSettings:VirtualEsp32DataDirectory can override this location; ensure that any custom directory is included in backups and persisted volumes. Multiple virtual ESP32s can run at once, but they must be started again after the application restarts.</MudText>

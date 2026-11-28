@@ -31,6 +31,9 @@ public class MicrocontrollerService : DataServiceBase,
     protected IMqttClient MqttClient { get; set; } = null!;
 
     private readonly HttpClient httpClient;
+    private readonly Task mqttInitialization;
+    private readonly SemaphoreSlim mqttConnectionGate = new(1, 1);
+    private string? requestedDeviceConfigTopic;
 
     public event Action<MqttClientConnectedEventArgs> OnMqttConnected = null!;
     public event Action<AliveMessage> OnReceivedAliveMessage = null!;
@@ -47,11 +50,11 @@ public class MicrocontrollerService : DataServiceBase,
                                   IProjectCrudService projectCrudService) : base(options, logger)
     {
         Initialize(typeof(KnownMicrocontroller), "cfg", "microcontroller");
-        httpClient = new() { Timeout = TimeSpan.FromMilliseconds(1000) };
+        httpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
         ConnectedDevicesList = new();
         DataTransferService = dataTransferService;
         ProjectCrudService = projectCrudService;
-        _ = InitMqttClient();
+        mqttInitialization = InitMqttClient();
     }
 
    public async Task Save(KnownMicrocontroller microcontroller, bool pushDeviceConfigToMicrocontroller)
@@ -332,6 +335,7 @@ public class MicrocontrollerService : DataServiceBase,
       {
          if (null != DataTransferService.MqttBrokerSettings)
          {
+            MqttClient?.Dispose();
             var factory = new MqttClientFactory();
             MqttClient = factory.CreateMqttClient();
 
@@ -389,7 +393,7 @@ public class MicrocontrollerService : DataServiceBase,
             await AcknowledgeAliveMessageFromMicrocontroller(aliveMessage.Microcontroller);
          }
       }
-      else if (topicEntry.Topic.EndsWith(TopicConstants.DEVICE_CONFIG))
+      else if (string.Equals(topicEntry.Topic, requestedDeviceConfigTopic, StringComparison.OrdinalIgnoreCase))
       {
          string payload = GetPayload(mqttApplicationMessageReceivedEventArgs);
          if (null != payload)
@@ -397,18 +401,26 @@ public class MicrocontrollerService : DataServiceBase,
             List<ConnectedDevice>? connectedDevices = null;
             try
             {
-               if (!string.IsNullOrEmpty(payload))
+               if (string.IsNullOrEmpty(payload))
+               {
+                  Logger.LogInformation("Microcontroller returned an empty device configuration on {Topic}.", topicEntry.Topic);
+                  connectedDevices = new List<ConnectedDevice>();
+               }
+               else
                {
                   connectedDevices = JsonSerializer.Deserialize<List<ConnectedDevice>>(payload);
+                  if (connectedDevices is null)
+                     Logger.LogWarning("Microcontroller returned a null device configuration on {Topic}.", topicEntry.Topic);
                }
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-               Logger.LogError(ex, ex.GetBaseException().Message);
+               Logger.LogError(ex, "Invalid device configuration received on {Topic}.", topicEntry.Topic);
             }
 
             if (connectedDevices != null)
             {
+               requestedDeviceConfigTopic = null;
                this.ConnectedDevicesList.Clear();
                this.ConnectedDevicesList.AddRange(connectedDevices);
                OnReceivedDeviceConfig?.Invoke(connectedDevices);
@@ -517,6 +529,7 @@ public class MicrocontrollerService : DataServiceBase,
 
    public async Task RequestAliveMessageAsync(KnownMicrocontroller microcontroller)
    {
+      await EnsureMqttConnectedAsync();
       // Subscribe to alive message of the microcontroller. This is the answer on topic /status with payload alive.
       await MqttClient.SubscribeAsync($"{GetBaseTopic(microcontroller)}/alive");
 
@@ -538,8 +551,9 @@ public class MicrocontrollerService : DataServiceBase,
    /// <returns></returns>
    public async Task RequestDeviceConfiguration(KnownMicrocontroller microcontroller)
    {
-      // Subscribe to alive message of the microcontroller. This is the answer on send_alive.
-      await MqttClient.SubscribeAsync($"{GetBaseTopic(microcontroller)}/device_config");
+      await EnsureMqttConnectedAsync();
+      requestedDeviceConfigTopic = $"{GetBaseTopic(microcontroller)}/device_config";
+      await MqttClient.SubscribeAsync(requestedDeviceConfigTopic);
 
       string topic = $"{GetBaseTopic(microcontroller)}/status";
       var applicationMessage = new MqttApplicationMessageBuilder()
@@ -548,8 +562,31 @@ public class MicrocontrollerService : DataServiceBase,
                                .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
                                .Build();
 
-      // Request the microcontroller to send an alive message.
-      await MqttClient.PublishAsync(applicationMessage);
+      var result = await MqttClient.PublishAsync(applicationMessage);
+      if (!result.IsSuccess)
+      {
+         throw new InvalidOperationException($"Requesting device configuration on '{topic}' failed.");
+      }
+   }
+
+   private async Task EnsureMqttConnectedAsync()
+   {
+      await mqttInitialization;
+      if (MqttClient?.IsConnected == true) return;
+
+      await mqttConnectionGate.WaitAsync();
+      try
+      {
+         if (MqttClient?.IsConnected != true) await InitMqttClient();
+         if (MqttClient?.IsConnected != true)
+         {
+            throw new InvalidOperationException("The microcontroller MQTT client is not connected to the broker.");
+         }
+      }
+      finally
+      {
+         mqttConnectionGate.Release();
+      }
    }
 
    public async Task Reboot(KnownMicrocontroller microcontroller)

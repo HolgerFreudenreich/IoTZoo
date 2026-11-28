@@ -14,6 +14,7 @@ namespace IotZoo.Pages;
 
 using Domain.Interfaces.Crud;
 using Domain.Pocos;
+using IotZoo.Components;
 using IotZoo.Dialogs;
 using Microsoft.AspNetCore.Components;
 using MQTTnet;
@@ -59,6 +60,9 @@ public class DashboardOverviewPageBase : MqttPageBase
    public Dictionary<int, Dictionary<string, string?>> DashboardFriendlyNames { get; } = new();
 
    public IReadOnlyList<string> Topics { get; private set; } = [];
+
+   private HashSet<string> lcdBacklightTopics = new(StringComparer.Ordinal);
+   private HashSet<string> toggleCommandTopics = new(StringComparer.Ordinal);
 
    public Dictionary<string, string> Messages { get; } = new();
 
@@ -117,6 +121,16 @@ public class DashboardOverviewPageBase : MqttPageBase
       }
 
          Topics = DashboardTopics.Values.SelectMany(topics => topics).Distinct().ToList();
+         lcdBacklightTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
+            .Where(item => item.Value is TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004)
+            .Select(item => item.Key + "/backlight")
+            .ToHashSet(StringComparer.Ordinal);
+         toggleCommandTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
+            .Where(item => item.Value == TopicDisplayType.ToggleButton)
+            .Select(item => ToggleButtonTopics.TryGetCommandTopic(item.Key, out var commandTopic) ? commandTopic : null)
+            .Where(topic => topic is not null)
+            .Select(topic => topic!)
+            .ToHashSet(StringComparer.Ordinal);
          foreach (var topic in Topics)
          {
             if (lastPayloads.TryGetValue(topic, out var knownTopic))
@@ -134,7 +148,7 @@ public class DashboardOverviewPageBase : MqttPageBase
          }
          if (MqttClient?.IsConnected == true)
          {
-            foreach (var topic in Topics)
+            foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
             {
                await MqttClient.SubscribeAsync(topic);
             }
@@ -386,7 +400,7 @@ public class DashboardOverviewPageBase : MqttPageBase
    {
       await base.Client_Connected(arg);
 
-      foreach (var topic in Topics)
+      foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
       {
          await MqttClient.SubscribeAsync(topic);
       }
@@ -397,7 +411,7 @@ public class DashboardOverviewPageBase : MqttPageBase
       await base.Client_ApplicationMessageReceivedAsync(arg);
 
       string topic = arg.ApplicationMessage.Topic;
-      if (!Messages.ContainsKey(topic))
+      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic) && !toggleCommandTopics.Contains(topic))
       {
          return;
       }

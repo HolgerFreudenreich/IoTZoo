@@ -113,12 +113,12 @@ namespace IotZoo
         }
         if (features & AudioStreamerFeatures::SoundLevelRms)
         {
-            topics->emplace_back(baseTopic + "/audio_stream/ " + getDeviceIndex() + "/sound_level_rms", "380 -> absolutely quiet, > 10000 extrem loud",
+            topics->emplace_back(baseTopic + "/audio_stream/" + getDeviceIndex() + "/sound_level_rms", "380 -> absolutely quiet, > 10000 extrem loud",
                                  MessageDirection::IotZooClientInbound);
         }
         if (features & AudioStreamerFeatures::SoundLevelDecibel)
         {
-            topics->emplace_back(baseTopic + "/audio_stream/ " + getDeviceIdex() + "/sound_level_rms", "10 -> absolutely quiet, > 100 extrem loud",
+            topics->emplace_back(baseTopic + "/audio_stream/" + getDeviceIdex() + "/sound_level_rms", "10 -> absolutely quiet, > 100 extrem loud",
                                  MessageDirection::IotZooClientInbound);
         }
     }

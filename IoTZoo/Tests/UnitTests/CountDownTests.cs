@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;
@@ -24,9 +36,9 @@ namespace UnitTests;
 public class CountDownTests
 {
     [Theory]
-    [InlineData("countdown_start")]
-    [InlineData("start_countdown")]
-    public async Task StartTopicsCreateCountdown(string topic)
+    [InlineData("countdown_start", true)]
+    [InlineData("start_countdown", false)]
+    public async Task OnlyCountdownStartCreatesCountdown(string topic, bool shouldStart)
     {
         var dataTransfer = new Mock<IDataTransferService>();
         dataTransfer.SetupGet(x => x.NamespaceName).Returns("iotzoo");
@@ -54,7 +66,11 @@ public class CountDownTests
 
         factory.Verify(x => x.Create(It.Is<CountDownData>(data =>
             data.ProjectName == "picea" && data.CounterName == "ClearVorne" &&
-            data.Seconds == 20 && data.ReportProgress)), Times.Once);
+            data.Seconds == 20 && data.ReportProgress)), shouldStart ? Times.Once() : Times.Never());
+        if (!shouldStart)
+        {
+            factory.Verify(x => x.Create(It.IsAny<CountDownData>()), Times.Never);
+        }
     }
 
     [Theory]

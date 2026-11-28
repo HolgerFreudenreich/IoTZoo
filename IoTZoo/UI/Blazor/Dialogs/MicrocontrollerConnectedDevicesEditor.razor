@@ -18,8 +18,28 @@
                <MudFocusTrap Disabled="false"
                              DefaultFocus=DefaultFocus.LastChild>
                   <br />
+                  <MudText Typo="Typo.body2">Devices are enabled only when the microcontroller reports support in its alive message. Devices absent from the message have unknown support and are disabled.</MudText>
+                  @if (RequestFailed)
+                  {
+                     <MudAlert Severity="Severity.Error">Could not request device configuration and capabilities. Check the MQTT connection and try again.</MudAlert>
+                     <MudButton OnClick="RequestControllerDataAsync" Color="Color.Primary">Retry</MudButton>
+                  }
+                  else if (SupportedDevices is null)
+                  {
+                     <MudAlert Severity="Severity.Info">Waiting for the microcontroller's device capabilities.</MudAlert>
+                  }
+                  else if (SupportedDevices.Count == 0)
+                  {
+                     <MudAlert Severity="Severity.Warning">The microcontroller did not report device capabilities. Update its firmware to enable device selection.</MudAlert>
+                  }
+                  @if (!DeviceConfigReceived && !RequestFailed)
+                  {
+                     <MudAlert Severity="Severity.Info">Configuration requested. Waiting for the microcontroller's connected device configuration.</MudAlert>
+                     <MudButton OnClick="RequestControllerDataAsync" Color="Color.Primary">Request again</MudButton>
+                  }
                   <!-- INPUT -->
                   <MudButton OnClick="AddButton"
+                             Disabled="@IsDeviceUnavailable("BUTTON")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -28,6 +48,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddSwitch"
+                             Disabled="@IsDeviceUnavailable("SWITCH")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -36,6 +57,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddReedContact"
+                             Disabled="@IsDeviceUnavailable("KY025")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -46,6 +68,7 @@
                   <MudTooltip>
                      <ChildContent>
                         <MudButton OnClick="AddDS18B20TemperatureSensor"
+                                   Disabled="@IsDeviceUnavailable("DS18B20")"
                                    Style="height: 70px; width:280px; margin: 5px;"
                                    StartIcon="@Icons.Material.Filled.Add"
                                    Variant="Variant.Filled"
@@ -61,6 +84,7 @@
                   <MudTooltip>
                      <ChildContent>
                         <MudButton OnClick="AddHW507HumiditySensor"
+                                   Disabled="@IsDeviceUnavailable("HW507")"
                                    Style="height: 70px; width:280px; margin: 5px;"
                                    StartIcon="@Icons.Material.Filled.Add"
                                    Variant="Variant.Filled"
@@ -75,6 +99,7 @@
 
 
                   <MudButton OnClick="AddHCSR501MotionDetector"
+                             Disabled="@IsDeviceUnavailable("HC-SR501")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -83,6 +108,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddRd03DPresenceDetector"
+                             Disabled="@IsDeviceUnavailable("RD-03D")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -91,6 +117,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddINMP441"
+                             Disabled="@IsDeviceUnavailable("AUDIO_STREAMER")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -99,6 +126,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddHW040RotaryEncoder"
+                             Disabled="@IsDeviceUnavailable("HW-040")"
                              Style="height: 65px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -107,6 +135,7 @@
                   </MudButton>
 
                   <MudButton OnClick="Add4x4ButtonMatrix"
+                             Disabled="@IsDeviceUnavailable("KeyPad")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -116,6 +145,7 @@
 
                   <!-- DISPLAYS -->
                   <MudButton OnClick="AddTM1637_4_DigitDisplay"
+                             Disabled="@IsDeviceUnavailable("TM1637_4")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -124,6 +154,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddTM1637_6_DigitDisplay"
+                             Disabled="@IsDeviceUnavailable("TM1637_6")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -132,6 +163,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddTM1638Display"
+                             Disabled="@IsDeviceUnavailable("TM1638LedAndKey")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -140,6 +172,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddHT1621Display"
+                             Disabled="@IsDeviceUnavailable("HT1621")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -148,6 +181,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddMax7219Display"
+                             Disabled="@IsDeviceUnavailable("MAX7219")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -156,6 +190,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddOledDisplaySSD1306"
+                             Disabled="@IsDeviceUnavailable("OLED_SSD1306")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -164,6 +199,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddLiquidCristalDisplay"
+                             Disabled="@IsDeviceUnavailable("LCD160x")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -172,6 +208,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddLedsTrafficLight"
+                             Disabled="@IsDeviceUnavailable("TRAFFIC_LIGHT_LEDS")"
                              Style="height: 70px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -182,6 +219,7 @@
                   <MudTooltip>
                      <ChildContent>
                         <MudButton OnClick="AddNeoPixel"
+                                   Disabled="@IsDeviceUnavailable("WS2818")"
                                    Style="height: 65px; width: 280px; margin: 5px;"
                                    StartIcon="@Icons.Material.Filled.Add"
                                    Variant="Variant.Filled"
@@ -197,6 +235,7 @@
                   <MudTooltip>
                      <ChildContent>
                         <MudButton OnClick="AddNeoPixelMatrix"
+                                   Disabled="@IsDeviceUnavailable("WS2818_PIXEL_MATRIX")"
                                    Style="height: 65px; width: 280px; margin: 5px;"
                                    StartIcon="@Icons.Material.Filled.Add"
                                    Variant="Variant.Filled"
@@ -210,6 +249,7 @@
                   </MudTooltip>
 
                   <MudButton OnClick="AddAnalogInputPin"
+                             Disabled="@IsDeviceUnavailable("AnalogInputPins")"
                              Style="height: 65px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -219,6 +259,7 @@
 
                   <!-- Actuators -->
                   <MudButton OnClick="AddRemoteGpio"
+                             Disabled="@IsDeviceUnavailable("REMOTE_GPIOS")"
                              Style="height: 65px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -227,6 +268,7 @@
                   </MudButton>
 
                   <MudButton OnClick="Add28BYJ48StepperMotor"
+                             Disabled="@IsDeviceUnavailable("STEPPER_MOTOR")"
                              Style="height: 65px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -235,6 +277,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddBleHeartRateMonitor"
+                             Disabled="@IsDeviceUnavailable("BleHeartRate")"
                              Style="height: 65px; width: 280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -243,6 +286,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddBuzzer"
+                             Disabled="@IsDeviceUnavailable("BUZZER")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -251,6 +295,7 @@
                   </MudButton>
 
                   <MudButton OnClick="AddGps"
+                             Disabled="@IsDeviceUnavailable("GPS")"
                              Style="height: 70px; width:280px; margin: 5px;"
                              StartIcon="@Icons.Material.Filled.Add"
                              Variant="Variant.Filled"
@@ -381,6 +426,7 @@
       </MudButton>
       <MudButton Class="MudButtonText"
                  Color="Color.Success"
+                 Disabled="@(!DeviceConfigReceived)"
                  OnClick="Save">Save on Device</MudButton>
    </DialogActions>
 </MudDialog>

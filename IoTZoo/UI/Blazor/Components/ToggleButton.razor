@@ -1,0 +1,30 @@
+<button type="button" class="toggle-button" disabled="@(!CanToggle)" @onclick="ToggleAsync" aria-label="@AccessibleLabel" title="@AccessibleLabel" style="border:0; background:transparent; padding:0; max-width:100%;">
+   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" width="220" height="180" role="img" aria-hidden="true" style="max-width:100%; height:auto;">
+      @if (!string.IsNullOrWhiteSpace(Label))
+      {
+         <g><text x="110" y="14" fill="var(--mud-palette-text-primary, #333)" font-size="12" text-anchor="middle" font-family="sans-serif">@Label</text></g>
+      }
+      <path d="M94 26 V20 Q94 17 98 17 H122 Q126 17 126 20 V26 M94 142 V148 Q94 151 98 151 H122 Q126 151 126 148 V142" fill="#777b7a" stroke="#424544" stroke-width="2" />
+      <rect x="50" y="24" width="120" height="120" rx="8" fill="#555a59" stroke="#1c1e1e" stroke-width="3" />
+      <rect x="54" y="28" width="112" height="112" rx="5" fill="#171a1a" stroke="#777b77" stroke-width="1" />
+      <circle cx="64" cy="38" r="8" fill="#303534" stroke="#090b0b" stroke-width="2" />
+      <circle cx="156" cy="38" r="8" fill="#303534" stroke="#090b0b" stroke-width="2" />
+      <circle cx="64" cy="130" r="8" fill="#303534" stroke="#090b0b" stroke-width="2" />
+      <circle cx="156" cy="130" r="8" fill="#303534" stroke="#090b0b" stroke-width="2" />
+      <circle cx="110" cy="84" r="42" fill="#0a0c0c" stroke="#515655" stroke-width="2" />
+      <g class="button-face">
+         <circle cx="110" cy="84" r="37" fill="#151818" stroke="#050606" stroke-width="3" />
+         <path d="M82 79 A29 29 0 0 1 124 59" fill="none" stroke="#484d4c" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+         <path d="M91 109 A32 32 0 0 0 140 87" fill="none" stroke="#080a0a" stroke-width="3" stroke-linecap="round" />
+      </g>
+      <text x="110" y="171" fill="var(--mud-palette-text-primary, #333)" font-size="14" text-anchor="middle" font-family="sans-serif">@StateText</text>
+   </svg>
+</button>
+@if (errorMessage is not null)
+{
+   <div role="alert" style="color:var(--mud-palette-error)">@errorMessage</div>
+}
+else if (counter == int.MaxValue)
+{
+   <div role="alert" style="color:var(--mud-palette-error)">Button counter has reached its maximum and cannot be incremented.</div>
+}

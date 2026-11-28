@@ -1,6 +1,10 @@
 @using MudBlazor
 
-@if (!string.IsNullOrWhiteSpace(errorMessage))
+@if ((ShowNonJsonAsText && !root.HasValue) || (ShowNumbersAsText && root?.ValueKind == System.Text.Json.JsonValueKind.Number))
+{
+   @Json
+}
+else if (!string.IsNullOrWhiteSpace(errorMessage))
 {
    <MudAlert Severity="Severity.Error" Dense="true">@errorMessage</MudAlert>
 }
