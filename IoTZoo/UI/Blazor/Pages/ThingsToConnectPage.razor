@@ -247,8 +247,17 @@
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/lcd160x/<display index>"
-                     Description="Payload: {'text': 'IoT Zoo', 'clear': true, 'x':1, 'y': 0}">
+                     Description="Plain text: the firmware writes from the first position and clips at the end of the first row; the dashboard wraps text across rows.">
 </KnownTopicComponent>
+<br />
+<KnownTopicComponent MessageDirection="MessageDirection.Outbound"
+                     Topic="/lcd160x/<display index>"
+                     Description="Payload: {&quot;text&quot;:&quot;IoT Zoo&quot;,&quot;clear&quot;:true,&quot;x&quot;:1,&quot;y&quot;:0}">
+</KnownTopicComponent>
+<br />
+<KnownTopicComponent MessageDirection="MessageDirection.Outbound"
+                     Topic="/lcd160x/<display index>"
+                     Description="Payload: [{&quot;clear&quot;:true,&quot;text&quot;:&quot;IoT Zoo Line 1&quot;,&quot;x&quot;:1,&quot;y&quot;:0},{&quot;text&quot;:&quot;IoT Zoo Line 2&quot;,&quot;x&quot;:1,&quot;y&quot;:1},{&quot;text&quot;:&quot;IoT Zoo Line 3&quot;,&quot;x&quot;:1,&quot;y&quot;:2},{&quot;text&quot;:&quot;IoT Zoo Line 4&quot;,&quot;x&quot;:1,&quot;y&quot;:3}]" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/lcd160x/<display index>/backlight"

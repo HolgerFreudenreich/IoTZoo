@@ -1,0 +1,19 @@
+@using IotZoo.Components
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="900" style="width: 900px; max-width: 100%; height: auto;" role="group" aria-label="Wiring: ESP32 to LCD1602 with I2C adapter">
+   <rect width="960" height="540" rx="8" fill="#fff" />
+   <text x="23" y="85" fill="#222" font-family="sans-serif" font-size="20" font-weight="bold" text-anchor="start">Wiring: LCD1602 (I²C, HW-061) to ESP32</text>
+   <g transform="translate(20 130)">
+      <Lcd1602Display Value="IoT Zoo" ShowConnections="true" Label="LCD1602 + I2C" />
+   </g>
+   <svg x="690" y="30" width="240" height="480" viewBox="0 0 240 480">
+      <Esp32 Height="480" ShowBottom="true" />
+   </svg>
+   <g fill="none" stroke-width="4" stroke-linecap="round">
+      <path data-connection="GND" d="M 617 213 C 650 213 670 422 702 422" stroke="#222" />
+      <path data-connection="VCC-3V3" d="M 617 241 C 650 241 670 450 702 450" stroke="#c62828" />
+      <path data-connection="SDA-21" d="M 617 269 C 650 269 670 170 702 170" stroke="#2e7d32" />
+      <path data-connection="SCL-22" d="M 617 297 C 650 297 670 86 702 86" stroke="#d49200" />
+   </g>
+   <text x="810" y="526" fill="#333" font-family="sans-serif" font-size="14" text-anchor="middle">ESP32 bottom view</text>
+</svg>

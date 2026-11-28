@@ -283,9 +283,9 @@ public class DashboardTM1637Tests
         int end = html.IndexOf("</svg>", start, StringComparison.Ordinal);
         XElement svg = XElement.Parse(html[start..(end + "</svg>".Length)]);
         XNamespace ns = "http://www.w3.org/2000/svg";
-        Assert.Equal("onetwothreefour", string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd2004-character").Select(element => element.Value)));
+        Assert.Equal("one".PadRight(20) + "two".PadRight(20) + "three".PadRight(20) + "four".PadRight(20), string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd2004-character").Select(element => element.Value)));
         Assert.Contains("Waiting for a message", await RenderDashboard("", false, TopicDisplayType.Lcd2004));
-        Assert.Contains("Cannot display message on LCD2004", await RenderDashboard(new string('x', 81), true, TopicDisplayType.Lcd2004));
+        Assert.Contains("Cannot display message on LCD2004", await RenderDashboard("{", true, TopicDisplayType.Lcd2004));
         Assert.Contains("height must be greater than zero", await RenderDashboard("test", true, TopicDisplayType.Lcd2004, new GaugeSettings { Height = 0 }));
         Assert.Contains("viewBox=\"0 0 704 372\"", await RenderDashboard("", true, TopicDisplayType.Lcd2004));
     }
@@ -303,9 +303,9 @@ public class DashboardTM1637Tests
         int end = html.IndexOf("</svg>", start, StringComparison.Ordinal);
         XElement svg = XElement.Parse(html[start..(end + "</svg>".Length)]);
         XNamespace ns = "http://www.w3.org/2000/svg";
-        Assert.Equal("onetwothreefour", string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd1604-character").Select(element => element.Value)));
+        Assert.Equal("one".PadRight(16) + "two".PadRight(16) + "three".PadRight(16) + "four".PadRight(16), string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd1604-character").Select(element => element.Value)));
         Assert.Contains("Waiting for a message", await RenderDashboard("", false, TopicDisplayType.Lcd1604));
-        Assert.Contains("Cannot display message on LCD1604", await RenderDashboard(new string('x', 65), true, TopicDisplayType.Lcd1604));
+        Assert.Contains("Cannot display message on LCD1604", await RenderDashboard("{", true, TopicDisplayType.Lcd1604));
         Assert.Contains("height must be greater than zero", await RenderDashboard("test", true, TopicDisplayType.Lcd1604, new GaugeSettings { Height = 0 }));
         Assert.Contains("viewBox=\"0 0 600 372\"", await RenderDashboard("", true, TopicDisplayType.Lcd1604));
     }
@@ -324,18 +324,18 @@ public class DashboardTM1637Tests
         int end = html.IndexOf("</svg>", start, StringComparison.Ordinal);
         XElement svg = XElement.Parse(html[start..(end + "</svg>".Length)]);
         XNamespace ns = "http://www.w3.org/2000/svg";
-        Assert.Equal("HelloWorld", string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd1602-character").Select(element => element.Value)));
+        Assert.Equal("Hello".PadRight(16) + "World".PadRight(16), string.Concat(svg.Descendants(ns + "text").Where(element => (string?)element.Attribute("class") == "lcd1602-character").Select(element => element.Value)));
         Assert.Contains("Waiting for a message", await RenderDashboard("", false, TopicDisplayType.Lcd1602));
-        Assert.Contains("Cannot display message on LCD1602", await RenderDashboard(new string('x', 33), true, TopicDisplayType.Lcd1602));
+        Assert.Contains("Cannot display message on LCD1602", await RenderDashboard("{", true, TopicDisplayType.Lcd1602));
         Assert.Contains("height must be greater than zero", await RenderDashboard("test", true, TopicDisplayType.Lcd1602, new GaugeSettings { Height = 0 }));
         Assert.Contains("viewBox=\"0 0 600 250\"", await RenderDashboard("", true, TopicDisplayType.Lcd1602));
     }
 
     [Theory]
-    [InlineData(TopicDisplayType.Lcd1602, 32, "LCD1602", "lcd1602-character")]
-    [InlineData(TopicDisplayType.Lcd1604, 64, "LCD1604", "lcd1604-character")]
-    [InlineData(TopicDisplayType.Lcd2004, 80, "LCD2004", "lcd2004-character")]
-    public async Task LcdDashboardUpdatesAndRecoversFromInvalidPayload(TopicDisplayType displayType, int capacity, string label, string characterClass)
+    [InlineData(TopicDisplayType.Lcd1602, "LCD1602", "lcd1602-character")]
+    [InlineData(TopicDisplayType.Lcd1604, "LCD1604", "lcd1604-character")]
+    [InlineData(TopicDisplayType.Lcd2004, "LCD2004", "lcd2004-character")]
+    public async Task LcdDashboardUpdatesAndRecoversFromInvalidPayload(TopicDisplayType displayType, string label, string characterClass)
     {
         const string topic = "test/topic";
         await using var provider = CreateServices();
@@ -348,7 +348,7 @@ public class DashboardTM1637Tests
                 [nameof(DashboardHost.Capture)] = (Action<DashboardPage>)(component => page = component)
             }));
             Assert.NotNull(page);
-            foreach (string value in new[] { "First", new string('x', capacity + 1), "Second" })
+            foreach (string value in new[] { "First", "{", "Second" })
             {
                 await page.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?>
                 {
@@ -358,10 +358,11 @@ public class DashboardTM1637Tests
                     [nameof(DashboardPage.MessageReceipts)] = new Dictionary<string, DateTime> { [topic] = DateTime.UtcNow }
                 }));
                 string html = output.ToHtmlString();
-                if (value.Length > capacity)
+                if (value == "{")
                 {
                     Assert.Contains($"Cannot display message on {label}", html);
-                    Assert.DoesNotContain(characterClass, html);
+                    Assert.Contains(characterClass, html);
+                    Assert.Contains($"{label} display: First", html);
                 }
                 else
                 {
@@ -369,6 +370,49 @@ public class DashboardTM1637Tests
                     Assert.Contains($"{label} display: {value}", html);
                 }
             }
+        });
+    }
+
+    [Theory]
+    [InlineData(TopicDisplayType.Lcd1602, "LCD1602")]
+    [InlineData(TopicDisplayType.Lcd1604, "LCD1604")]
+    [InlineData(TopicDisplayType.Lcd2004, "LCD2004")]
+    public async Task DashboardPreservesPartialWritesAndAppliesBacklight(TopicDisplayType displayType, string label)
+    {
+        const string topic = "test/lcd160x/0";
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            DashboardPage? page = null;
+            var output = await renderer.RenderComponentAsync<DashboardHost>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(DashboardHost.Capture)] = (Action<DashboardPage>)(component => page = component)
+            }));
+            Assert.NotNull(page);
+            var receipt = new DateTime(2026, 1, 1);
+            async Task Send(string payload, string backlight, int sequence)
+            {
+                await page.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(DashboardPage.Topics)] = new List<string> { topic },
+                    [nameof(DashboardPage.Messages)] = new Dictionary<string, string> { [topic] = payload, [topic + "/backlight"] = backlight },
+                    [nameof(DashboardPage.DisplayTypes)] = new Dictionary<string, TopicDisplayType> { [topic] = displayType },
+                    [nameof(DashboardPage.MessageReceipts)] = new Dictionary<string, DateTime> { [topic] = receipt.AddSeconds(sequence) }
+                }));
+            }
+
+            await Send("{\"clear\":true,\"text\":\"A\"}", "1", 1);
+            await Send("{\"text\":\"B\",\"x\":1}", "0", 2);
+            string html = output.ToHtmlString();
+            Assert.Contains($"{label} display: AB", html);
+            Assert.Contains("fill=\"#343b3c\"", html);
+            await Send("{", "0", 3);
+            Assert.Contains($"{label} display: AB", output.ToHtmlString());
+            Assert.Contains("invalid LCD payload", output.ToHtmlString());
+            await Send("{\"text\":\"C\",\"x\":2}", "1", 4);
+            Assert.Contains($"{label} display: ABC", output.ToHtmlString());
+            Assert.Contains("fill=\"#164cba\"", output.ToHtmlString());
         });
     }
 

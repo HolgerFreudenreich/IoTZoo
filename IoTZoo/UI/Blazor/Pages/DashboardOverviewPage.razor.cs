@@ -60,6 +60,8 @@ public class DashboardOverviewPageBase : MqttPageBase
 
    public IReadOnlyList<string> Topics { get; private set; } = [];
 
+   private HashSet<string> lcdBacklightTopics = new(StringComparer.Ordinal);
+
    public Dictionary<string, string> Messages { get; } = new();
 
    public Dictionary<string, DateTime> MessageReceipts { get; } = new();
@@ -117,6 +119,10 @@ public class DashboardOverviewPageBase : MqttPageBase
       }
 
          Topics = DashboardTopics.Values.SelectMany(topics => topics).Distinct().ToList();
+         lcdBacklightTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
+            .Where(item => item.Value is TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004)
+            .Select(item => item.Key + "/backlight")
+            .ToHashSet(StringComparer.Ordinal);
          foreach (var topic in Topics)
          {
             if (lastPayloads.TryGetValue(topic, out var knownTopic))
@@ -134,7 +140,7 @@ public class DashboardOverviewPageBase : MqttPageBase
          }
          if (MqttClient?.IsConnected == true)
          {
-            foreach (var topic in Topics)
+            foreach (var topic in Topics.Concat(lcdBacklightTopics).Distinct())
             {
                await MqttClient.SubscribeAsync(topic);
             }
@@ -386,7 +392,7 @@ public class DashboardOverviewPageBase : MqttPageBase
    {
       await base.Client_Connected(arg);
 
-      foreach (var topic in Topics)
+      foreach (var topic in Topics.Concat(lcdBacklightTopics).Distinct())
       {
          await MqttClient.SubscribeAsync(topic);
       }
@@ -397,7 +403,7 @@ public class DashboardOverviewPageBase : MqttPageBase
       await base.Client_ApplicationMessageReceivedAsync(arg);
 
       string topic = arg.ApplicationMessage.Topic;
-      if (!Messages.ContainsKey(topic))
+      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic))
       {
          return;
       }

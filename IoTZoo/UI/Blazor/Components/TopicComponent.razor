@@ -71,10 +71,6 @@
                    {
                        <MudText Typo="Typo.body1">Waiting for a message</MudText>
                    }
-                   else if (!Lcd1602Display.IsValidValue(Message))
-                   {
-                       <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD1602: expected up to two lines of 16 printable characters.</MudText>
-                   }
                    else if (GaugeSettings.Height <= 0)
                    {
                        <MudText Typo="Typo.body1" Color="Color.Error">Cannot display LCD1602: height must be greater than zero.</MudText>
@@ -85,17 +81,20 @@
                    }
                    else
                    {
-                       <Lcd1602Display Value="@Message" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       @if (lcdPayloadInvalid)
+                       {
+                           <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD1602: invalid LCD payload.</MudText>
+                       }
+                       @if (lastLcdPayload is not null)
+                       {
+                           <Lcd1602Display Payload="@lastLcdPayload" PayloadTimestamp="@lastLcdTimestamp" Backlight="@LcdBacklight" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       }
                    }
                    break;
                case TopicDisplayType.Lcd1604:
                    @if (Message.Length == 0 && DateOfReceipt == null)
                    {
                        <MudText Typo="Typo.body1">Waiting for a message</MudText>
-                   }
-                   else if (!Lcd1604Display.IsValidValue(Message))
-                   {
-                       <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD1604: expected up to four lines of 16 printable characters.</MudText>
                    }
                    else if (GaugeSettings.Height <= 0)
                    {
@@ -107,17 +106,20 @@
                    }
                    else
                    {
-                       <Lcd1604Display Value="@Message" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       @if (lcdPayloadInvalid)
+                       {
+                           <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD1604: invalid LCD payload.</MudText>
+                       }
+                       @if (lastLcdPayload is not null)
+                       {
+                           <Lcd1604Display Payload="@lastLcdPayload" PayloadTimestamp="@lastLcdTimestamp" Backlight="@LcdBacklight" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       }
                    }
                    break;
                case TopicDisplayType.Lcd2004:
                    @if (Message.Length == 0 && DateOfReceipt == null)
                    {
                        <MudText Typo="Typo.body1">Waiting for a message</MudText>
-                   }
-                   else if (!Lcd2004Display.IsValidValue(Message))
-                   {
-                       <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD2004: expected up to four lines of 20 printable characters.</MudText>
                    }
                    else if (GaugeSettings.Height <= 0)
                    {
@@ -129,7 +131,14 @@
                    }
                    else
                    {
-                       <Lcd2004Display Value="@Message" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       @if (lcdPayloadInvalid)
+                       {
+                           <MudText Typo="Typo.body1" Color="Color.Error">Cannot display message on LCD2004: invalid LCD payload.</MudText>
+                       }
+                       @if (lastLcdPayload is not null)
+                       {
+                           <Lcd2004Display Payload="@lastLcdPayload" PayloadTimestamp="@lastLcdTimestamp" Backlight="@LcdBacklight" Height="@GaugeSettings.Height" Width="@GaugeSettings.Width" ShowConnections="@GaugeSettings.ShowConnections" Label="@GaugeSettings.DisplayLabel" />
+                       }
                    }
                    break;
                case TopicDisplayType.Gauge:

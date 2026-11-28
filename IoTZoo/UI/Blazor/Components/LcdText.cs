@@ -62,7 +62,7 @@ internal static class LcdText
         return true;
     }
 
-    private static string[] GetTextElements(string value)
+    internal static string[] GetTextElements(string value)
     {
         var elements = StringInfo.GetTextElementEnumerator(value);
         var result = new List<string>();

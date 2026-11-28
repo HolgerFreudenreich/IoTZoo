@@ -7,8 +7,8 @@
    {
       var currentIndex = index;
       var item = TopicItems[currentIndex];
-      <MudStack Row="true" AlignItems="AlignItems.Center">
-         <TopicComponent Topic="@item.Topic" FriendlyName="@item.FriendlyName" Message="@item.Message" DateOfReceipt="@item.DateOfReceipt" DisplayType="@item.DisplayType" FontSize="@item.FontSize" GaugeSettings="@item.GaugeSettings" DateTimeFormat="@DateTimeFormat" Project="@Project" OnDelete="OnDelete" OnEdit="OnEdit" />
+      <MudStack @key="item.Topic" Row="true" AlignItems="AlignItems.Center">
+         <TopicComponent Topic="@item.Topic" FriendlyName="@item.FriendlyName" Message="@item.Message" DateOfReceipt="@item.DateOfReceipt" DisplayType="@item.DisplayType" FontSize="@item.FontSize" GaugeSettings="@item.GaugeSettings" LcdBacklight="@(!Messages.TryGetValue(item.Topic + "/backlight", out var backlight) || backlight == "1")" DateTimeFormat="@DateTimeFormat" Project="@Project" OnDelete="OnDelete" OnEdit="OnEdit" />
          <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
                         Size="Size.Small"
                         Disabled="@(currentIndex == 0)"
