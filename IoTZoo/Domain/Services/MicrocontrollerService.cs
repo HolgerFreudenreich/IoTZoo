@@ -50,7 +50,7 @@ public class MicrocontrollerService : DataServiceBase,
                                   IProjectCrudService projectCrudService) : base(options, logger)
     {
         Initialize(typeof(KnownMicrocontroller), "cfg", "microcontroller");
-        httpClient = new() { Timeout = TimeSpan.FromMilliseconds(1000) };
+        httpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
         ConnectedDevicesList = new();
         DataTransferService = dataTransferService;
         ProjectCrudService = projectCrudService;

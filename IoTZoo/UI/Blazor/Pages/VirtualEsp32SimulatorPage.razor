@@ -52,13 +52,32 @@
       <MudAlert Severity="Severity.Warning">The MQTT connection was lost. Stop the simulator and start it again to reconnect.</MudAlert>
    }
    <MudText Typo="Typo.body2">MQTT base topic: @instance.BaseTopic</MudText>
-   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure a TM1637 4- or 6-digit display and save the configuration. Its time and number topics are registered automatically.</MudText>
-   <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
+   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, switches or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically.</MudText>
+   <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Button counters and switch states reset when the simulator starts or its device configuration is saved. Switches start OFF and publish their state changes with the milliseconds since simulator startup. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
    @if (instance.RegistrationError is not null)
    {
       <MudAlert Severity="Severity.Error">@instance.RegistrationError</MudAlert>
    }
    <br />
+   @foreach (var button in instance.ButtonCounters.OrderBy(item => item.Key))
+   {
+      <MudPaper Class="pa-4" Style="max-width: 500px">
+         <MudText Typo="Typo.h6">Virtual Button #@button.Key</MudText>
+         <ToggleButton @key="button.Key" Label="@($"Button #{button.Key}")" Topic="@instance.GetButtonCounterTopic(button.Key)" Message="@button.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" Disabled="@(!instance.IsRunning)" OnPress="@(() => PressButtonAsync(instance, button.Key))" />
+         <MudText>Push counter: @button.Value</MudText>
+         <MudText>Counter topic: @instance.GetButtonCounterTopic(button.Key)</MudText>
+         <MudText>Set counter topic: @instance.GetButtonSetCounterTopic(button.Key)</MudText>
+      </MudPaper>
+   }
+   @foreach (var switchState in instance.SwitchStates.OrderBy(item => item.Key))
+   {
+      <MudPaper Class="pa-4" Style="max-width: 500px">
+         <MudText Typo="Typo.h6">Virtual Switch #@switchState.Key</MudText>
+         <SwitchButton @key="switchState.Key" Label="@($"Switch #{switchState.Key}")" IsOn="@switchState.Value" Disabled="@(!instance.IsRunning)" IsOnChanged="@(isOn => SetSwitchAsync(instance, switchState.Key, isOn))" />
+         <MudText>On topic: @instance.GetSwitchOnTopic(switchState.Key)</MudText>
+         <MudText>Off topic: @instance.GetSwitchOffTopic(switchState.Key)</MudText>
+      </MudPaper>
+   }
    @foreach (var display in instance.DisplayValues.OrderBy(item => item.Key))
    {
       <MudPaper Class="pa-4" Style="max-width: 500px">

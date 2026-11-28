@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -21,6 +22,11 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private readonly ILogger<VirtualEsp32SimulatorService> logger;
     private readonly VirtualEsp32Store store;
     private readonly SemaphoreSlim lifecycleGate = new(1, 1);
+    private readonly object buttonSync = new();
+    private IReadOnlyDictionary<int, ushort> buttonCounters = new Dictionary<int, ushort>();
+    private readonly object switchSync = new();
+    private IReadOnlyDictionary<int, bool> switchStates = new Dictionary<int, bool>();
+    private Stopwatch uptime = new();
     private IMqttClient? mqttClient;
     private CancellationTokenSource? heartbeatCancellation;
     private Task? heartbeatTask;
@@ -56,6 +62,24 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public string GetDisplay6TimeTopic(int deviceIndex) => VirtualEsp32Topics.Display6Time(baseTopic, deviceIndex);
 
     public string GetDisplay6NumberTopic(int deviceIndex) => VirtualEsp32Topics.Display6Number(baseTopic, deviceIndex);
+
+    public string GetButtonCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonCounter(baseTopic, deviceIndex);
+
+    public string GetButtonSetCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonSetCounter(baseTopic, deviceIndex);
+
+    public string GetSwitchOnTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOn(baseTopic, deviceIndex);
+
+    public string GetSwitchOffTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOff(baseTopic, deviceIndex);
+
+    public IReadOnlyDictionary<int, bool> SwitchStates
+    {
+        get { lock (switchSync) return switchStates; }
+    }
+
+    public IReadOnlyDictionary<int, ushort> ButtonCounters
+    {
+        get { lock (buttonSync) return buttonCounters; }
+    }
 
     public IReadOnlyDictionary<int, string> DisplayValues { get; private set; } = new Dictionary<int, string>();
 
@@ -130,6 +154,9 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         baseTopic = $"{dataTransferService.NamespaceName}/{projectName}/{microcontroller.BoardType}/{microcontroller.MacAddress}";
         connectedDevices = definition.Devices;
         ResetDisplayValues();
+        ResetButtonCounters();
+        ResetSwitchStates();
+        uptime = Stopwatch.StartNew();
         RegistrationError = null;
 
         var client = new MqttClientFactory().CreateMqttClient();
@@ -219,6 +246,9 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             connectedDevices = new();
             DisplayValues = new Dictionary<int, string>();
             Display6Values = new Dictionary<int, string>();
+            lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
+            lock (switchSync) switchStates = new Dictionary<int, bool>();
+            uptime.Stop();
             RegistrationError = null;
             StateChanged?.Invoke();
         }
@@ -259,6 +289,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 });
                 connectedDevices = devices;
                 ResetDisplayValues();
+                ResetButtonCounters();
+                ResetSwitchStates();
                 await RegisterTopicsAsync();
                 RegistrationError = null;
             }
@@ -271,9 +303,90 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!UpdateDisplay(topic, payload, false))
+            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false))
                 UpdateDisplay(topic, payload, true);
         }
+    }
+
+    public async Task PressButtonAsync(int deviceIndex)
+    {
+        await lifecycleGate.WaitAsync();
+        try
+        {
+            if (!IsRunning) throw new InvalidOperationException("The virtual ESP32 is not connected to the MQTT broker.");
+            ushort next;
+            lock (buttonSync)
+            {
+                if (!buttonCounters.TryGetValue(deviceIndex, out ushort current))
+                    throw new InvalidOperationException($"Button {deviceIndex} is not configured or enabled.");
+                next = unchecked((ushort)(current + 1));
+                buttonCounters = new Dictionary<int, ushort>(buttonCounters) { [deviceIndex] = next };
+            }
+            StateChanged?.Invoke();
+            await PublishAsync(GetButtonCounterTopic(deviceIndex), next.ToString(CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            lifecycleGate.Release();
+        }
+    }
+
+    public async Task SetSwitchAsync(int deviceIndex, bool isOn)
+    {
+        await lifecycleGate.WaitAsync();
+        try
+        {
+            if (!IsRunning) throw new InvalidOperationException("The virtual ESP32 is not connected to the MQTT broker.");
+            lock (switchSync)
+            {
+                if (!switchStates.TryGetValue(deviceIndex, out bool current))
+                    throw new InvalidOperationException($"Switch {deviceIndex} is not configured or enabled.");
+                if (current == isOn) return;
+                switchStates = new Dictionary<int, bool>(switchStates) { [deviceIndex] = isOn };
+            }
+            StateChanged?.Invoke();
+            uint milliseconds = unchecked((uint)uptime.ElapsedMilliseconds);
+            await PublishAsync(isOn ? GetSwitchOnTopic(deviceIndex) : GetSwitchOffTopic(deviceIndex), milliseconds.ToString(CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            lifecycleGate.Release();
+        }
+    }
+
+    private void ResetSwitchStates()
+    {
+        var states = connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                string.Equals(device.DeviceType, "SWITCH", StringComparison.OrdinalIgnoreCase))
+            .Select(device => device.DeviceIndex!.Value).Distinct().ToDictionary(index => index, _ => false);
+        lock (switchSync) switchStates = states;
+    }
+
+    private bool UpdateButtonCounter(string topic, string payload)
+    {
+        bool matched = false;
+        bool valid = ushort.TryParse(payload, NumberStyles.None, CultureInfo.InvariantCulture, out ushort value);
+        lock (buttonSync)
+        {
+            foreach (int index in buttonCounters.Keys)
+            {
+                if (!string.Equals(topic, GetButtonSetCounterTopic(index), StringComparison.OrdinalIgnoreCase)) continue;
+                matched = true;
+                if (valid) buttonCounters = new Dictionary<int, ushort>(buttonCounters) { [index] = value };
+                break;
+            }
+        }
+        if (matched && valid) StateChanged?.Invoke();
+        else if (matched) logger.LogWarning("Invalid button counter received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+        return matched;
+    }
+
+    private void ResetButtonCounters()
+    {
+        var counters = connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
+            .Select(device => device.DeviceIndex!.Value).Distinct().ToDictionary(index => index, _ => (ushort)0);
+        lock (buttonSync) buttonCounters = counters;
     }
 
     private bool UpdateDisplay(string topic, string payload, bool sixDigits)
@@ -362,7 +475,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true }
         }));
     }
 

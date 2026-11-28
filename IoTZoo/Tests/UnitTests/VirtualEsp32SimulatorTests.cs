@@ -33,11 +33,13 @@ public class VirtualEsp32SimulatorTests
             new ConnectedDevice { DeviceType = "tm1637_6", DeviceIndex = 0, IsEnabled = true },
             new ConnectedDevice { DeviceType = "TM1637_6", DeviceIndex = 4, IsEnabled = false },
             new ConnectedDevice { DeviceType = "TM1637_6", DeviceIndex = -1, IsEnabled = true },
-            new ConnectedDevice { DeviceType = "Button", DeviceIndex = 0, IsEnabled = true }
+            new ConnectedDevice { DeviceType = "Button", DeviceIndex = 0, IsEnabled = true },
+            new ConnectedDevice { DeviceType = "BUTTON", DeviceIndex = 1, IsEnabled = false },
+            new ConnectedDevice { DeviceType = "BUTTON", DeviceIndex = -1, IsEnabled = true }
         };
 
         var topics = VirtualEsp32Topics.Create("iotzoo/project/esp32/02:00:00:00:00:01", devices);
-        Assert.Equal(9, topics.Count);
+        Assert.Equal(11, topics.Count);
         Assert.Equal("iotzoo/project/esp32/02:00:00:00:00:01/register_microcontroller", topics[0].Topic);
         var displayTopics = topics.Where(topic => topic.Topic.Contains("/tm1637_4/")).ToArray();
         Assert.Equal(new[]
@@ -55,6 +57,10 @@ public class VirtualEsp32SimulatorTests
             "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_6/0/number"
         }, sixTopics.Select(topic => topic.Topic));
         Assert.All(sixTopics, topic => Assert.Equal(MessageDirection.Outbound, topic.MessageDirection));
+        var buttonTopics = topics.Where(topic => topic.Topic.Contains("/button/")).ToArray();
+        Assert.Equal(2, buttonTopics.Length);
+        Assert.Contains(buttonTopics, topic => topic.Topic == "iotzoo/project/esp32/02:00:00:00:00:01/button/0/pushed_counter" && topic.MessageDirection == MessageDirection.Inbound);
+        Assert.Contains(buttonTopics, topic => topic.Topic == "iotzoo/project/esp32/02:00:00:00:00:01/button/0/set_counter" && topic.MessageDirection == MessageDirection.Outbound);
     }
 
     [Fact]
@@ -73,7 +79,8 @@ public class VirtualEsp32SimulatorTests
             KnownTopics = VirtualEsp32Topics.Create(baseTopic, new[]
             {
                 new ConnectedDevice { DeviceType = "TM1637_4", DeviceIndex = 2, IsEnabled = true },
-                new ConnectedDevice { DeviceType = "TM1637_6", DeviceIndex = 2, IsEnabled = true }
+                new ConnectedDevice { DeviceType = "TM1637_6", DeviceIndex = 2, IsEnabled = true },
+                new ConnectedDevice { DeviceType = "BUTTON", DeviceIndex = 2, IsEnabled = true }
             })
         };
         var savedTopics = new List<KnownTopic>();
@@ -127,6 +134,13 @@ public class VirtualEsp32SimulatorTests
             Assert.Equal(projectName, sixTopic.ProjectName);
             Assert.Equal($"{baseTopic}/tm1637_6/2/{suffix}", sixTopic.FullQualifiedTopic);
             Assert.Equal(MessageDirection.Outbound, sixTopic.MessageDirection);
+        }
+        foreach (var (suffix, direction) in new[] { ("pushed_counter", MessageDirection.Inbound), ("set_counter", MessageDirection.Outbound) })
+        {
+            var buttonTopic = Assert.Single(savedTopics, topic => topic.Topic == $"esp32/{mac}/button/2/{suffix}");
+            Assert.Equal(root.KnownTopicId, buttonTopic.ParentKnownTopicId);
+            Assert.Equal($"{baseTopic}/button/2/{suffix}", buttonTopic.FullQualifiedTopic);
+            Assert.Equal(direction, buttonTopic.MessageDirection);
         }
     }
 
@@ -230,6 +244,7 @@ public class VirtualEsp32SimulatorTests
             var capabilities = (await receivedCapabilities.Task.WaitAsync(TimeSpan.FromSeconds(5))).SupportedDevices!;
             Assert.True(capabilities["TM1637_4"]);
             Assert.True(capabilities["TM1637_6"]);
+            Assert.True(capabilities["BUTTON"]);
             Assert.Equal(5, (await receivedConfiguration.Task.WaitAsync(TimeSpan.FromSeconds(5))).Count);
             Assert.Equal(5, controllerService.ConnectedDevicesList.Count);
 
@@ -388,9 +403,11 @@ public class VirtualEsp32SimulatorTests
             var aliveMessage = JsonSerializer.Deserialize<AliveMessage>(alive.ConvertPayloadToString())!;
             Assert.Equal(macAddress, aliveMessage.Microcontroller.MacAddress);
             Assert.NotNull(aliveMessage.SupportedDevices);
-            Assert.Equal(2, aliveMessage.SupportedDevices.Count);
+            Assert.Equal(4, aliveMessage.SupportedDevices.Count);
             Assert.True(aliveMessage.SupportedDevices["TM1637_4"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_6"]);
+            Assert.True(aliveMessage.SupportedDevices["BUTTON"]);
+            Assert.True(aliveMessage.SupportedDevices["SWITCH"]);
             var restartedDisplay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             restarted.StateChanged += () =>
             {

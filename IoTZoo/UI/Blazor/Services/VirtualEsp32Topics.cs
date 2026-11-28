@@ -13,6 +13,14 @@ public static class VirtualEsp32Topics
 
     public static string Display6Number(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_6/{deviceIndex}/number";
 
+    public static string ButtonCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/pushed_counter";
+
+    public static string ButtonSetCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/set_counter";
+
+    public static string SwitchOn(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/on";
+
+    public static string SwitchOff(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/off";
+
     public static List<KnownTopic> Create(string baseTopic, IEnumerable<ConnectedDevice> devices)
     {
         var topics = new List<KnownTopic>
@@ -41,6 +49,20 @@ public static class VirtualEsp32Topics
                 Description = $"Send a number to TM1637 {digits} digits LCD display with index {index}.",
                 MessageDirection = MessageDirection.Outbound
             });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic { Topic = ButtonCounter(baseTopic, index), Description = $"Button {index} was pushed x times.", MessageDirection = MessageDirection.Inbound });
+            topics.Add(new KnownTopic { Topic = ButtonSetCounter(baseTopic, index), Description = $"Reset push counter for button {index}.", MessageDirection = MessageDirection.Outbound });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "SWITCH", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic { Topic = SwitchOn(baseTopic, index), Description = $"Switch {index} is on. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
+            topics.Add(new KnownTopic { Topic = SwitchOff(baseTopic, index), Description = $"Switch {index} is off. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
         }
         return topics;
     }

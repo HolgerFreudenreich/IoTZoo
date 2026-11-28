@@ -22,4 +22,5 @@ public enum TopicDisplayType
     Lcd1602,
     Lcd1604,
     Lcd2004,
+    ToggleButton,
 }

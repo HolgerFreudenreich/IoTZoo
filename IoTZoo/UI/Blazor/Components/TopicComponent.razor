@@ -14,6 +14,16 @@
                case TopicDisplayType.Json:
                    <JsonTreeView Json="@Message" ExpandLevels="1" />
                    break;
+               case TopicDisplayType.ToggleButton:
+                   @if (!ToggleButtonTopics.TryGetCommandTopic(Topic, out _))
+                   {
+                       <MudText Color="Color.Error">Select a button push_counter or pushed_counter topic for ToggleButton.</MudText>
+                   }
+                   else
+                   {
+                       <ToggleButton Topic="@Topic" Message="@Message" DateOfReceipt="@DateOfReceipt" CommandMessage="@ToggleCommandMessage" CommandDateOfReceipt="@ToggleCommandReceipt" />
+                   }
+                   break;
                case TopicDisplayType.Tm1637_4:
                    @if (Message.Length == 0 && DateOfReceipt == null)
                    {

@@ -141,6 +141,32 @@ public class VirtualEsp32SimulatorPageBase : PageBase, IDisposable
         }
     }
 
+    protected async Task PressButtonAsync(VirtualEsp32SimulatorService instance, int deviceIndex)
+    {
+        try
+        {
+            await instance.PressButtonAsync(deviceIndex);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not press button {DeviceIndex} on virtual ESP32.", deviceIndex);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
+    protected async Task SetSwitchAsync(VirtualEsp32SimulatorService instance, int deviceIndex, bool isOn)
+    {
+        try
+        {
+            await instance.SetSwitchAsync(deviceIndex, isOn);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not change switch {DeviceIndex} on virtual ESP32.", deviceIndex);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
     private void Simulator_StateChanged()
     {
         _ = InvokeAsync(StateHasChanged);

@@ -97,9 +97,12 @@
                   {
                      var item = SelectedDashboardItems[dashboard.DashboardId];
                      <MudText Typo="Typo.subtitle2" Class="mt-2">@dashboard.DashboardName</MudText>
-                     <MudNumericField T="int" Label="Height (px)" Value="item.GaugeSettings.Height"
-                                                       Min="@(item.DisplayType is TopicDisplayType.Tm1637_4 or TopicDisplayType.Tm1637_6 or TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004 ? 1 : int.MinValue)"
-                                                       ValueChanged="@(value => OnGaugeSettingsChanged(dashboard.DashboardId, s => s.Height = value))" />
+                     @if (item.DisplayType != TopicDisplayType.ToggleButton)
+                     {
+                        <MudNumericField T="int" Label="Height (px)" Value="item.GaugeSettings.Height"
+                                         Min="@(item.DisplayType is TopicDisplayType.Tm1637_4 or TopicDisplayType.Tm1637_6 or TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004 ? 1 : int.MinValue)"
+                                         ValueChanged="@(value => OnGaugeSettingsChanged(dashboard.DashboardId, s => s.Height = value))" />
+                     }
                      @if (item.DisplayType is TopicDisplayType.Tm1637_4 or TopicDisplayType.Tm1637_6 or TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004)
                      {
                         <MudNumericField T="int?" Label="Width (px)" Value="item.GaugeSettings.Width" Min="1" Clearable="true"
@@ -124,7 +127,7 @@
                         <MudTextField T="string" Label="Display label" Value="@(item.GaugeSettings.DisplayLabel ?? (item.DisplayType == TopicDisplayType.Lcd1602 ? "LCD1602" : item.DisplayType == TopicDisplayType.Lcd1604 ? "LCD1604" : "LCD2004"))"
                                       ValueChanged="@(value => OnGaugeSettingsChanged(dashboard.DashboardId, s => s.DisplayLabel = value ?? string.Empty))" />
                      }
-                     else
+                     else if (item.DisplayType != TopicDisplayType.ToggleButton)
                      {
                         <MudNumericField T="int" Label="Font size (px)" Value="item.FontSize"
                                          ValueChanged="@(value => OnFontSizeChanged(dashboard.DashboardId, value))" />

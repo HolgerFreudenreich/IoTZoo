@@ -12,6 +12,6 @@
 <br />
 <MudText>Dashboards can be exported to the clipboard and imported again. This makes it easy to back up a dashboard or share it with another project.</MudText>
 <br />
-<MudText>Dashboards only display data. They do not publish messages. To send values to a microcontroller, use the <MudLink Href="PublishTopic">Publish Topic</MudLink> function or a <MudLink Href="Rules">rule</MudLink>.</MudText>
+<MudText>The ToggleButton display type can also publish a button counter. Add a button <code>push_counter</code> (or firmware <code>pushed_counter</code>) topic to the dashboard and select ToggleButton. The button appears pressed only while it is being held; the counter records presses and does not indicate an on/off state. Clicking sends the next counter to <code>set_push_counter</code> (or firmware <code>set_counter</code>). The button is disabled until a valid counter is received; publishing does not confirm that the microcontroller applied it. Other dashboard widgets only display data. To send other values, use <MudLink Href="PublishTopic">Publish Topic</MudLink> or a <MudLink Href="Rules">rule</MudLink>.</MudText>
 <br />
 <MudText>Read more about the basic building blocks in <MudLink Href="InstructionsKnownTopics">What is a Topic?</MudLink>.</MudText>

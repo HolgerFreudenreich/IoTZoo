@@ -70,6 +70,12 @@ public partial class TopicComponent : ComponentBase
     [Parameter]
     public bool LcdBacklight { get; set; } = true;
 
+    [Parameter]
+    public string? ToggleCommandMessage { get; set; }
+
+    [Parameter]
+    public DateTime? ToggleCommandReceipt { get; set; }
+
     private string? lastLcdPayload;
     private DateTime? lastLcdTimestamp;
     private string? lcdTopic;

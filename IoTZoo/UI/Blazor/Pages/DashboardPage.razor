@@ -8,7 +8,7 @@
       var currentIndex = index;
       var item = TopicItems[currentIndex];
       <MudStack @key="item.Topic" Row="true" AlignItems="AlignItems.Center">
-         <TopicComponent Topic="@item.Topic" FriendlyName="@item.FriendlyName" Message="@item.Message" DateOfReceipt="@item.DateOfReceipt" DisplayType="@item.DisplayType" FontSize="@item.FontSize" GaugeSettings="@item.GaugeSettings" LcdBacklight="@(!Messages.TryGetValue(item.Topic + "/backlight", out var backlight) || backlight == "1")" DateTimeFormat="@DateTimeFormat" Project="@Project" OnDelete="OnDelete" OnEdit="OnEdit" />
+         <TopicComponent Topic="@item.Topic" FriendlyName="@item.FriendlyName" Message="@item.Message" DateOfReceipt="@item.DateOfReceipt" DisplayType="@item.DisplayType" FontSize="@item.FontSize" GaugeSettings="@item.GaugeSettings" LcdBacklight="@(!Messages.TryGetValue(item.Topic + "/backlight", out var backlight) || backlight == "1")" ToggleCommandMessage="@(ToggleButtonTopics.TryGetCommandTopic(item.Topic, out var commandTopic) ? Messages.GetValueOrDefault(commandTopic) : null)" ToggleCommandReceipt="@(ToggleButtonTopics.TryGetCommandTopic(item.Topic, out var receiptTopic) && MessageReceipts.TryGetValue(receiptTopic, out var commandReceipt) ? commandReceipt : null)" DateTimeFormat="@DateTimeFormat" Project="@Project" OnDelete="OnDelete" OnEdit="OnEdit" />
          <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
                         Size="Size.Small"
                         Disabled="@(currentIndex == 0)"

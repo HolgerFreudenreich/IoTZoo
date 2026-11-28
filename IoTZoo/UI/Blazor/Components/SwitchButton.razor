@@ -1,0 +1,22 @@
+<button type="button" class="switch-button" role="switch" aria-checked="@(IsOn ? "true" : "false")" aria-label="@AccessibleLabel" title="@AccessibleLabel" disabled="@(Disabled || changing)" @onclick="ToggleAsync">
+   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" aria-hidden="true" style="max-width:100%; height:auto;">
+      @if (!string.IsNullOrWhiteSpace(Label))
+      {
+         <g><text x="110" y="17" fill="var(--mud-palette-text-primary, #333)" font-size="13" text-anchor="middle" font-family="sans-serif">@Label</text></g>
+      }
+      <path d="M60 139 v30 m50 -30 v30 m50 -30 v30" fill="none" stroke="#a7a69d" stroke-width="7" stroke-linecap="round" />
+      <path d="M60 142 v24 m50 -24 v24 m50 -24 v24" fill="none" stroke="#e2e0d5" stroke-width="2" stroke-linecap="round" />
+      <rect x="35" y="72" width="150" height="76" rx="8" fill="#9a998f" stroke="#67675e" stroke-width="3" />
+      <path d="M38 116 H182 V140 Q182 145 177 145 H43 Q38 145 38 140 Z" fill="#7c7b73" />
+      <path d="M43 78 H177 Q181 78 181 83 V113 H39 V83 Q39 78 43 78 Z" fill="#d9d8cd" stroke="#b0afa3" stroke-width="2" />
+      <rect x="66" y="83" width="88" height="36" rx="4" fill="#1a1b1a" stroke="#696960" stroke-width="2" />
+      <g class="switch-slider" transform="@(IsOn ? "translate(116 0)" : "translate(71 0)")">
+         <rect x="0" y="52" width="33" height="62" rx="4" fill="#292b2a" stroke="#111212" stroke-width="2" />
+         <path d="M5 57 V91 M11 57 V91 M17 57 V91 M23 57 V91 M29 57 V91" stroke="#60615e" stroke-width="2" />
+         <path d="M3 96 H30 V108 H3 Z" fill="#171918" />
+      </g>
+      <text x="68" y="190" fill="var(--mud-palette-text-primary, #333)" font-size="12" font-weight="@(!IsOn ? "bold" : "normal")" text-anchor="middle" font-family="sans-serif">OFF</text>
+      <text x="152" y="190" fill="var(--mud-palette-text-primary, #333)" font-size="12" font-weight="@(IsOn ? "bold" : "normal")" text-anchor="middle" font-family="sans-serif">ON</text>
+      <text x="110" y="210" fill="var(--mud-palette-text-primary, #333)" font-size="14" text-anchor="middle" font-family="sans-serif">@(IsOn ? "ON" : "OFF")</text>
+   </svg>
+</button>

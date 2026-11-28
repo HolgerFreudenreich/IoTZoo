@@ -11,6 +11,7 @@
 <br />
 <MudText Typo="Typo.h6">Button</MudText>
 <br />
+<MudText>The current ESP32 firmware uses <code>/button/&lt;index&gt;/pushed_counter</code> and <code>/button/&lt;index&gt;/set_counter</code>. The dashboard ToggleButton also supports the topic names shown below.</MudText>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic="/button/<index>/push_counter"
                      Description="Button with <index> was pushed."
@@ -34,6 +35,7 @@
 <br />
 <MudText Typo="Typo.h6">Switch</MudText>
 <br />
+<MudText>The virtual ESP32 supports configured switches. Each change publishes an event to the corresponding topic with milliseconds since simulator startup; these topics are not commands.</MudText>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic="/switch/<index>/on"
                      Description="Switch with <index> was turned on."
