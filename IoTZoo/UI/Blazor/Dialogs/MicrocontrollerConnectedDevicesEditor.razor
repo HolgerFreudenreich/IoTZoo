@@ -413,12 +413,13 @@
                   Margin="Margin.Normal">
                   </MudTextField> *@
 
-               </MudFocusTrap>
-               <br />
-            </MudCardContent>
-         </MudItem>
-      </MudGrid>
-   </DialogContent>
+                           </MudFocusTrap>
+                           <br />
+                        </MudCardContent>
+                     </MudItem>
+                  </MudGrid>
+                  <ConnectedDeviceWiringDiagram Devices="@MicrocontrollerService.ConnectedDevicesList" />
+               </DialogContent>
    <DialogActions>
       <MudButton Class="MudButtonText"
                  OnClick="Cancel">

@@ -1,0 +1,217 @@
+@using Domain.Pocos
+@using IotZoo.Components
+
+<MudPaper Class="pa-4 mt-4" Outlined="true">
+   <MudText Typo="Typo.h6">Device wiring</MudText>
+   @if (Devices.Count == 0)
+   {
+      <MudText Typo="Typo.body2">Add a device to see its wiring to the ESP32.</MudText>
+   }
+   else
+   {
+      <MudText Typo="Typo.body2" Class="mb-2">Configured GPIO connections are shown between the ESP32 and each device. Power and ground wiring is not inferred from the device configuration.</MudText>
+      <div style="overflow-x:auto;">
+         <div style="position:relative; height:@($"{DiagramHeight}px"); min-width:1200px;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 @DiagramHeight" preserveAspectRatio="none" role="img" aria-label="ESP32 connected device wiring diagram" style="position:absolute; inset:0 auto 0 0; width:1200px; height:100%; pointer-events:none; z-index:2;">
+               @foreach (var group in WireGroups)
+               {
+                  var source = group.Wires[0];
+                  int junctionY = group.JunctionY;
+                  <path d="@GetSharedTrunkPath(group)" fill="none" stroke="@group.Color" stroke-width="4" opacity="@(group.Wires.Any(wire => wire.Device.IsEnabled) ? "0.9" : "0.35")" />
+                  <circle cx="@source.StartX" cy="@source.StartY" r="7" fill="#d4af37" stroke="@group.Color" stroke-width="3" />
+                  @if (group.Wires.Count > 1)
+                  {
+                     <path d="M 500 @group.MinEndY V @group.MaxEndY" fill="none" stroke="@group.Color" stroke-width="4" opacity="@(group.Wires.Any(wire => wire.Device.IsEnabled) ? "0.9" : "0.35")" />
+                     <circle cx="500" cy="@junctionY" r="6" fill="@group.Color" stroke="white" stroke-width="2" />
+                  }
+                  @foreach (var wire in group.Wires)
+                  {
+                     <path d="M 500 @wire.EndY H 650" fill="none" stroke="@group.Color" stroke-width="3" opacity="@(wire.Device.IsEnabled ? "0.9" : "0.35")" />
+                     <circle cx="650" cy="@wire.EndY" r="4" fill="@group.Color" />
+                     <g><text x="638" y="@(wire.EndY - 5)" text-anchor="end" fill="currentColor" font-family="sans-serif" font-size="12">GPIO @wire.Pin.MicrocontrollerGpoPin · @wire.Pin.PinName</text></g>
+                  }
+               }
+            </svg>
+
+            <div style="position:absolute; left:20px; top:@($"{BoardTop}px"); z-index:1;">
+               <Esp32 Width="240" Label="ESP32" />
+            </div>
+
+            @for (int index = 0; index < Devices.Count; index++)
+            {
+               var device = Devices[index];
+               <section @key="device" aria-label="@GetDeviceLabel(device)" style="position:absolute; left:680px; top:@($"{index * RowHeight + 8}px"); width:500px; min-height:@($"{RowHeight - 16}px"); box-sizing:border-box; padding:10px 12px; border:1px solid var(--mud-palette-lines-default); border-radius:6px; background:var(--mud-palette-surface); z-index:1; opacity:@(device.IsEnabled ? "1" : "0.65");">
+                  <MudText Typo="Typo.subtitle2">@GetDeviceLabel(device)</MudText>
+                  <div style="display:flex; align-items:center; justify-content:center; min-height:@($"{RowHeight - 56}px");">
+                     @switch (device.DeviceType)
+                     {
+                        case "TM1637_4":
+                           <TM1637_4Display Value="1234" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           break;
+                        case "TM1637_6":
+                           <TM1637_6Display Value="123456" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           break;
+                        case "LCD160x":
+                           @if (GetLcdRows(device) >= 4 && GetLcdColumns(device) >= 20)
+                           {
+                              <Lcd2004Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           else if (GetLcdRows(device) >= 4)
+                           {
+                              <Lcd1604Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           else
+                           {
+                              <Lcd1602Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           break;
+                        case "Button":
+                           <ToggleButton Topic="@GetButtonTopic(device)" Message="0" Label="@GetDeviceLabel(device)" Disabled="true" />
+                           break;
+                        case "Switch":
+                           <SwitchButton Label="@GetDeviceLabel(device)" Disabled="true" />
+                           break;
+                        default:
+                           <div style="text-align:center;">
+                              <MudText Typo="Typo.subtitle1">@device.DeviceType</MudText>
+                              <MudText Typo="Typo.body2">@GetPinSummary(device)</MudText>
+                           </div>
+                           break;
+                     }
+                  </div>
+               </section>
+            }
+         </div>
+      </div>
+   }
+</MudPaper>
+
+@code {
+   private const int RowHeight = 360;
+   private const int MinimumDiagramHeight = 560;
+
+   private static readonly Dictionary<string, (bool IsLeft, int Index)> Esp32PinLocations = CreateEsp32PinLocations();
+   private static readonly string[] WireColors = ["#e53935", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#6d4c41", "#3949ab"];
+
+   [Parameter, EditorRequired]
+   public IReadOnlyList<ConnectedDevice> Devices { get; set; } = Array.Empty<ConnectedDevice>();
+
+   private int WireCount => Devices.Sum(device => device.Pins?.Count(pin => !string.IsNullOrWhiteSpace(pin.MicrocontrollerGpoPin)) ?? 0);
+   private int BoardTop => Math.Max(100, 40 + WireCount * 6);
+   private int DiagramHeight => Math.Max(MinimumDiagramHeight, Math.Max(Devices.Count * RowHeight, BoardTop + 520));
+
+   private IEnumerable<WireConnection> Wires
+   {
+      get
+      {
+         int wireIndex = 0;
+         int deviceIndex = 0;
+         foreach (ConnectedDevice device in Devices)
+         {
+            if (device.Pins is null)
+            {
+               deviceIndex++;
+               continue;
+            }
+
+            for (int pinIndex = 0; pinIndex < device.Pins.Count; pinIndex++)
+            {
+               DevicePin pin = device.Pins[pinIndex];
+               if (string.IsNullOrWhiteSpace(pin.MicrocontrollerGpoPin))
+                  continue;
+
+               (bool isLeft, int pinRow) = GetEsp32PinLocation(pin.MicrocontrollerGpoPin, wireIndex);
+               yield return new WireConnection(
+                  GetGpioKey(pin.MicrocontrollerGpoPin),
+                  device,
+                  pin,
+                  isLeft,
+                  pinRow,
+                  isLeft ? 32 : 248,
+                  BoardTop + 28 + pinRow * 28,
+                  deviceIndex * RowHeight + 170 + (pinIndex - (device.Pins.Count - 1) / 2) * 18);
+               wireIndex++;
+            }
+
+            deviceIndex++;
+         }
+      }
+   }
+
+   private IEnumerable<WireGroup> WireGroups => Wires
+      .GroupBy(wire => wire.GpioKey, StringComparer.Ordinal)
+      .Select((group, index) => new WireGroup(group.Key, group.ToList(), WireColors[index % WireColors.Length], index));
+
+   private static string GetSharedTrunkPath(WireGroup group)
+   {
+      WireConnection source = group.Wires[0];
+      int junctionY = group.JunctionY;
+      int laneY = 8 + group.GroupIndex * 6;
+
+      if (source.IsLeft)
+      {
+         int routeX = 8 + group.GroupIndex * 5;
+         return $"M {source.StartX} {source.StartY} H 24 L {routeX} {source.StartY} V {laneY} H 275 C 350 {laneY}, 410 {junctionY}, 500 {junctionY}";
+      }
+
+      int rightRouteX = 264 + group.GroupIndex * 5;
+      return $"M {source.StartX} {source.StartY} H 256 L {rightRouteX} {source.StartY} V {laneY} H 275 C 350 {laneY}, 410 {junctionY}, 500 {junctionY}";
+   }
+
+   private static string GetGpioKey(string pin)
+   {
+      string digits = new(pin.Where(char.IsDigit).ToArray());
+      return digits.Length > 0 ? digits : pin.Trim();
+   }
+
+   private static (bool IsLeft, int Index) GetEsp32PinLocation(string pin, int fallbackIndex)
+   {
+      string digits = new(pin.Where(char.IsDigit).ToArray());
+      return Esp32PinLocations.TryGetValue(digits, out var location)
+         ? location
+         : (false, fallbackIndex % 15);
+   }
+
+   private static Dictionary<string, (bool IsLeft, int Index)> CreateEsp32PinLocations()
+   {
+      var locations = new Dictionary<string, (bool IsLeft, int Index)>(StringComparer.Ordinal);
+      string[] leftPins = ["36", "39", "34", "35", "32", "33", "25", "26", "27", "14", "12", "13"];
+      string[] rightPins = ["23", "22", "1", "3", "21", "19", "18", "5", "17", "16", "4", "2", "15"];
+
+      for (int index = 0; index < leftPins.Length; index++)
+         locations[leftPins[index]] = (true, index + 1);
+      for (int index = 0; index < rightPins.Length; index++)
+         locations[rightPins[index]] = (false, index);
+
+      return locations;
+   }
+
+   private static string GetDeviceLabel(ConnectedDevice device) =>
+      device.DeviceIndex.HasValue ? $"{device.DeviceType} #{device.DeviceIndex}" : device.DeviceType;
+
+   private static string GetButtonTopic(ConnectedDevice device) =>
+      $"button/{device.DeviceIndex ?? 0}/push_counter";
+
+   private static int GetLcdRows(ConnectedDevice device) => GetPropertyInt(device, "Rows", 2);
+
+   private static int GetLcdColumns(ConnectedDevice device) => GetPropertyInt(device, "Columns", 16);
+
+   private static int GetPropertyInt(ConnectedDevice device, string name, int fallback) =>
+      int.TryParse(device.PropertyValues?.FirstOrDefault(property => property.Name == name)?.Value, out int value)
+         ? value
+         : fallback;
+
+   private static string GetPinSummary(ConnectedDevice device) =>
+      device.Pins is { Count: > 0 }
+         ? string.Join(", ", device.Pins.Select(pin => $"{pin.PinName}: GPIO {pin.MicrocontrollerGpoPin}"))
+         : "No GPIO pin assignment";
+
+   private sealed record WireConnection(string GpioKey, ConnectedDevice Device, DevicePin Pin, bool IsLeft, int PinRow, int StartX, int StartY, int EndY);
+
+   private sealed record WireGroup(string GpioKey, IReadOnlyList<WireConnection> Wires, string Color, int GroupIndex)
+   {
+      public int JunctionY => (int)Wires.Average(wire => wire.EndY);
+      public int MinEndY => Wires.Min(wire => wire.EndY);
+      public int MaxEndY => Wires.Max(wire => wire.EndY);
+   }
+}
