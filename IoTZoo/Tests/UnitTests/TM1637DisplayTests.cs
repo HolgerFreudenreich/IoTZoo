@@ -132,7 +132,7 @@ public class TM1637DisplayTests
     public async Task DefaultSizeRemainsUnchanged()
     {
         XElement svg = await Render();
-        Assert.Equal("464", (string?)svg.Attribute("width"));
+        Assert.Equal("412", (string?)svg.Attribute("width"));
         Assert.Equal("231", (string?)svg.Attribute("height"));
         Assert.Equal("max-width: 100%; height: auto;", (string?)svg.Attribute("style"));
     }

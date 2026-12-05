@@ -43,22 +43,24 @@ public class TM1637ConnectionTests
             Assert.NotNull(display);
             XNamespace ns = "http://www.w3.org/2000/svg";
             XElement initial = XElement.Parse(output.ToHtmlString());
-            var connector = Assert.Single(initial.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections");
-            Assert.Equal(9, connector.Elements(ns + "rect").Count());
+            Assert.DoesNotContain(initial.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections");
             var initialDigits = initial.Elements(ns + "g").Where(group => group.Attribute("transform") != null).Select(group => group.ToString()).ToArray();
             Assert.Equal(digitCount, initialDigits.Length);
-
-            await display.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TM1637DisplayBase.ShowConnections)] = false }));
-            XElement hidden = XElement.Parse(output.ToHtmlString());
-            Assert.DoesNotContain(hidden.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections");
-            Assert.Equal(initialDigits, hidden.Elements(ns + "g").Where(group => group.Attribute("transform") != null).Select(group => group.ToString()).ToArray());
-            Assert.Equal(sixDigits ? "3 0 564 231" : "3 0 412 231", (string?)hidden.Attribute("viewBox"));
-            Assert.Equal(sixDigits ? "564" : "412", (string?)hidden.Attribute("width"));
-            Assert.Equal((string?)initial.Attribute("style"), (string?)hidden.Attribute("style"));
+            Assert.Equal(sixDigits ? "3 0 564 231" : "3 0 412 231", (string?)initial.Attribute("viewBox"));
+            Assert.Equal(sixDigits ? "564" : "412", (string?)initial.Attribute("width"));
 
             await display.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TM1637DisplayBase.ShowConnections)] = true }));
             XElement visible = XElement.Parse(output.ToHtmlString());
-            Assert.Equal(connector.ToString(), Assert.Single(visible.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections").ToString());
+            var connector = Assert.Single(visible.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections");
+            Assert.Equal(9, connector.Elements(ns + "rect").Count());
+            Assert.Equal(initialDigits, visible.Elements(ns + "g").Where(group => group.Attribute("transform") != null).Select(group => group.ToString()).ToArray());
+            Assert.Equal(sixDigits ? "0 0 616 231" : "0 0 464 231", (string?)visible.Attribute("viewBox"));
+            Assert.Equal(sixDigits ? "616" : "464", (string?)visible.Attribute("width"));
+            Assert.Equal((string?)initial.Attribute("style"), (string?)visible.Attribute("style"));
+
+            await display.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TM1637DisplayBase.ShowConnections)] = false }));
+            XElement hidden = XElement.Parse(output.ToHtmlString());
+            Assert.Equal(initial.ToString(), hidden.ToString());
         });
     }
 

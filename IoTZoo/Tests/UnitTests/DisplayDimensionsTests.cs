@@ -23,8 +23,8 @@ namespace UnitTests;
 public class DisplayDimensionsTests
 {
     [Theory]
-    [InlineData(0, 464, 231)]
-    [InlineData(1, 616, 231)]
+    [InlineData(0, 412, 231)]
+    [InlineData(1, 564, 231)]
     [InlineData(2, 600, 250)]
     [InlineData(3, 600, 372)]
     [InlineData(4, 704, 372)]
