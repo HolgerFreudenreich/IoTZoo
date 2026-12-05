@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -45,6 +57,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public event Action? StateChanged;
 
+    public event Action<int, IReadOnlyList<BuzzerNote>>? BuzzerBeepReceived;
+
     public bool IsRunning => mqttClient?.IsConnected == true;
 
     public bool IsStarted => mqttClient is not null;
@@ -70,6 +84,12 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public string GetSwitchOnTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOn(baseTopic, deviceIndex);
 
     public string GetSwitchOffTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOff(baseTopic, deviceIndex);
+
+    public string GetBuzzerBeepTopic(int deviceIndex) => VirtualEsp32Topics.BuzzerBeep(baseTopic, deviceIndex);
+
+    public IReadOnlyList<int> BuzzerIndexes => connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+            string.Equals(device.DeviceType, "BUZZER", StringComparison.OrdinalIgnoreCase))
+        .Select(device => device.DeviceIndex!.Value).Distinct().Order().ToArray();
 
     public IReadOnlyDictionary<int, bool> SwitchStates
     {
@@ -303,8 +323,21 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false))
-                UpdateDisplay(topic, payload, true);
+            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true))
+                HandleBuzzerBeep(topic, payload);
+        }
+    }
+
+    private void HandleBuzzerBeep(string topic, string payload)
+    {
+        foreach (int index in BuzzerIndexes)
+        {
+            if (!string.Equals(topic, GetBuzzerBeepTopic(index), StringComparison.OrdinalIgnoreCase)) continue;
+            if (BuzzerNote.TryParseSequence(payload, out var notes))
+                BuzzerBeepReceived?.Invoke(index, notes);
+            else
+                logger.LogWarning("Invalid buzzer payload received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+            return;
         }
     }
 
@@ -475,7 +508,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true }
         }));
     }
 

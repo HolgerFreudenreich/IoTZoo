@@ -187,6 +187,15 @@ catch (Exception exception)
     Console.WriteLine(exception.GetBaseException().Message);
 }
 
+try
+{
+    await app.Services.GetRequiredService<VirtualEsp32Manager>().StartSavedAsync();
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not start all saved virtual ESP32 controllers.");
+}
+
 _ = app.Services.GetService<ICronService>();
 
 _ = app.Services.GetService<IMailReceiverFactory>();

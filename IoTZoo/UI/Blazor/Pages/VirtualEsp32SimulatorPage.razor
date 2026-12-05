@@ -52,7 +52,7 @@
       <MudAlert Severity="Severity.Warning">The MQTT connection was lost. Stop the simulator and start it again to reconnect.</MudAlert>
    }
    <MudText Typo="Typo.body2">MQTT base topic: @instance.BaseTopic</MudText>
-   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, switches or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically.</MudText>
+   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, switches, buzzers or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically.</MudText>
    <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Button counters and switch states reset when the simulator starts or its device configuration is saved. Switches start OFF and publish their state changes with the milliseconds since simulator startup. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
    @if (instance.RegistrationError is not null)
    {
@@ -76,6 +76,13 @@
          <SwitchButton @key="switchState.Key" Label="@($"Switch #{switchState.Key}")" IsOn="@switchState.Value" Disabled="@(!instance.IsRunning)" IsOnChanged="@(isOn => SetSwitchAsync(instance, switchState.Key, isOn))" />
          <MudText>On topic: @instance.GetSwitchOnTopic(switchState.Key)</MudText>
          <MudText>Off topic: @instance.GetSwitchOffTopic(switchState.Key)</MudText>
+      </MudPaper>
+   }
+   @foreach (var index in instance.BuzzerIndexes)
+   {
+      <MudPaper @key="(instance, index)" Class="pa-4" Style="max-width: 500px">
+         <Buzzer Label="@($"Virtual Buzzer #{index}")" Simulator="instance" DeviceIndex="index" />
+         <MudText>Beep topic: @instance.GetBuzzerBeepTopic(index)</MudText>
       </MudPaper>
    }
    @foreach (var display in instance.DisplayValues.OrderBy(item => item.Key))

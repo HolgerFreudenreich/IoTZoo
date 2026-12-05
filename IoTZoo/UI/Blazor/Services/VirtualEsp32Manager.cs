@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using Domain.Interfaces;
 
 namespace IotZoo.Services;
@@ -57,6 +69,29 @@ public sealed class VirtualEsp32Manager : IAsyncDisposable
         {
             gate.Release();
         }
+    }
+
+    public async Task StartSavedAsync()
+    {
+        var errors = new List<Exception>();
+        foreach (VirtualEsp32Definition definition in await store.GetAllAsync())
+        {
+            if (IsStarted(definition.MacAddress))
+                continue;
+
+            try
+            {
+                await StartAsync(definition.ProjectName, definition.MacAddress);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Could not automatically start virtual ESP32 {MacAddress} for project {ProjectName}.", definition.MacAddress, definition.ProjectName);
+                errors.Add(exception);
+            }
+        }
+
+        if (errors.Count > 0)
+            throw new AggregateException("One or more saved virtual ESP32 controllers could not be started.", errors);
     }
 
     public async Task StopIfMatchesAsync(string macAddress)

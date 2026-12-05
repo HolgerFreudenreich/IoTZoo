@@ -283,6 +283,12 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 
     public async Task DeleteMicrocontrollerAsync(KnownMicrocontroller microcontroller)
     {
+        if (microcontroller.FirmwareVersion == "virtual" && VirtualSimulator.IsStarted(microcontroller.MacAddress))
+        {
+            Snackbar.Add("Stop this virtual ESP32 using its Stop button before deleting it.", Severity.Warning);
+            return;
+        }
+
         bool? result = await DialogService.ShowMessageBoxAsync("Delete",
                                                           $"Do you want to delete the microcontroller with Mac Address {microcontroller.MacAddress}?",
                                                           yesText: "Yes", cancelText: "No");
@@ -293,8 +299,6 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 
         try
         {
-            if (microcontroller.FirmwareVersion == "virtual")
-                await VirtualSimulator.StopIfMatchesAsync(microcontroller.MacAddress);
             if (await MicrocontrollerService.Delete(microcontroller))
             {
                 if (microcontroller.FirmwareVersion == "virtual")

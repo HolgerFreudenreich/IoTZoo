@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using DataAccess.Services;
 using Domain.Pocos;
 
@@ -20,6 +32,8 @@ public static class VirtualEsp32Topics
     public static string SwitchOn(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/on";
 
     public static string SwitchOff(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/off";
+
+    public static string BuzzerBeep(string baseTopic, int deviceIndex) => $"{baseTopic}/buzzer/{deviceIndex}/beep";
 
     public static List<KnownTopic> Create(string baseTopic, IEnumerable<ConnectedDevice> devices)
     {
@@ -63,6 +77,12 @@ public static class VirtualEsp32Topics
         {
             topics.Add(new KnownTopic { Topic = SwitchOn(baseTopic, index), Description = $"Switch {index} is on. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
             topics.Add(new KnownTopic { Topic = SwitchOff(baseTopic, index), Description = $"Switch {index} is off. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "BUZZER", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic { Topic = BuzzerBeep(baseTopic, index), Description = "Beep sequence: [{'FrequencyHz': 1000, 'DurationMs': 100}, {'FrequencyHz': 0, 'DurationMs': 100}]", MessageDirection = MessageDirection.Outbound });
         }
         return topics;
     }
