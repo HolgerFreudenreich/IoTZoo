@@ -113,9 +113,9 @@ public class CountDownTests
                 new CountDownData { ProjectName = "picea", CounterName = "ClearVorne", Seconds = 1, ReportProgress = reportProgress });
             countdown.Completed += _ => completed.TrySetResult();
 
-            await Task.WhenAll(finishedReceived.Task, completed.Task).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(finishedReceived.Task, completed.Task).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             await countdown.MqttClient.PublishAsync("iotzoo/picea/test_marker", "done");
-            await markerReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await markerReceived.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
             var statuses = messages.Where(x => x.Topic == "iotzoo/picea/countdown_status").ToArray();
             var status = Assert.Single(statuses);
@@ -123,7 +123,7 @@ public class CountDownTests
             Assert.NotNull(statusData);
             Assert.Equal(0, statusData.Seconds);
             Assert.Equal("ClearVorne", statusData.CounterName);
-            var finished = Assert.Single(messages.Where(x => x.Topic == "iotzoo/picea/countdown_finished"));
+            var finished = Assert.Single(messages, x => x.Topic == "iotzoo/picea/countdown_finished");
             Assert.Equal("ClearVorne", finished.Payload);
         }
         finally

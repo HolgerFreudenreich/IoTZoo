@@ -37,5 +37,5 @@ window.copyToClipboard = async (text) => {
             return await navigator.clipboard.readText();
          }
 
-         return window.prompt("Bitte den Inhalt einfügen (Strg+V) und mit OK bestätigen:", "");
+         return window.prompt("Paste the content and select OK:", "");
       }

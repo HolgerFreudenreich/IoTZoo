@@ -11,14 +11,18 @@
 // --------------------------------------------------------------------------------------------------------------------
 
 using Domain.Pocos;
+using IotZoo.Services;
 
 namespace IotZoo.Pages
 {
    public class HowToFlashFirmwarePageBase : PageBase
    {
+      protected Esp32ProvisioningSettings ProvisioningDefaults { get; private set; } = new();
+
       protected override void OnInitialized()
       {
          DataTransferService.CurrentScreen = ScreenMode.HowToFlashFirmware;
+         ProvisioningDefaults = FirmwareProvisioningDefaults.Create(DataTransferService, new Uri(NavigationManager.Uri));
          base.OnInitialized();
       }
    }

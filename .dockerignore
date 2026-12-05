@@ -1,0 +1,10 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/.pio
+**/node_modules
+Esp32Client/Microcontroller/include/ConnectionSettings.hpp
+IoTZoo/UI/Blazor/Database/Data/**
+session-state/**

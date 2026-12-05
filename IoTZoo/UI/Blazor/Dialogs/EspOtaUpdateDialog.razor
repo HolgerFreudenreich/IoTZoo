@@ -1,0 +1,55 @@
+@inherits EspOtaUpdateDialogBase
+@using Microsoft.AspNetCore.Components.Forms
+
+<MudDialog>
+   <DialogContent>
+      <MudText>Firmware update for @Microcontroller.BoardType at @Microcontroller.IpAddress (OTA port 8266).</MudText>
+      <MudAlert Severity="Severity.Warning" Class="mt-3">
+         The OTA password is currently set to "IotZoo". The microcontroller must be able to reach TCP port 8267 on the IoTZoo server for the return connection.
+      </MudAlert>
+      <MudText Class="mt-3">Select another firmware file:</MudText>
+      <label class="ota-file-picker mt-2">
+         Choose File
+         <InputFile OnChange="FirmwareSelected" accept=".bin" disabled="@(IsChecking || IsUploading)" class="ota-file-input" aria-label="Choose firmware file" />
+      </label>
+      @if (SelectedFirmwareName != null)
+      {
+         <MudText Class="mt-2"><b>Selected file:</b> @SelectedFirmwareName (@FirmwareSource)</MudText>
+      }
+      @if (IsChecking)
+      {
+         <MudText Class="mt-2">Checking firmware...</MudText>
+      }
+      else if (FirmwareError != null)
+      {
+         <MudAlert Severity="Severity.Error" Class="mt-2">@FirmwareError</MudAlert>
+      }
+      else if (FirmwareSize > 0)
+      {
+         <MudAlert Severity="Severity.Success" Class="mt-2">Firmware format and checksum verified (@(FirmwareSize / 1024) KB).</MudAlert>
+      }
+      else
+      {
+         <MudText Class="mt-2">No suitable firmware was found on the server. Select a .bin file.</MudText>
+      }
+      <MudText Typo="Typo.caption">Validation does not confirm the firmware's origin or full compatibility. Select firmware intended for the correct board.</MudText>
+      @if (IsUploading)
+      {
+         <MudProgressLinear Indeterminate="true" Class="mt-3" />
+         <MudText Typo="Typo.body2">OTA update in progress. Do not interrupt the connection.</MudText>
+      }
+   </DialogContent>
+   <DialogActions>
+      <MudButton OnClick="Cancel" Disabled="@(IsChecking || IsUploading)">Cancel</MudButton>
+      <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="UploadFirmware" Disabled="@(!CanUpload)">
+         Start OTA Update
+      </MudButton>
+   </DialogActions>
+</MudDialog>
+
+<style>
+   .ota-file-picker { display: inline-block; position: relative; padding: 6px 16px; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; cursor: pointer; }
+   .ota-file-picker:focus-within { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+   .ota-file-picker:has(.ota-file-input:disabled) { opacity: 0.5; cursor: default; }
+   .ota-file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+</style>

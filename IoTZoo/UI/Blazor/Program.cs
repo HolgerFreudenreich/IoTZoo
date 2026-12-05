@@ -93,6 +93,8 @@ builder.Services.AddSingleton<IUnlockAttemptTracker, UnlockAttemptTracker>();
 builder.Services.AddSingleton<IProjectCrudService, ProjectDatabaseService>();
 builder.Services.AddSingleton<VirtualEsp32Store>();
 builder.Services.AddSingleton<VirtualEsp32Manager>();
+builder.Services.AddSingleton<ServerUsbEsp32Service>();
+builder.Services.AddSingleton<EspOtaUploader>();
 builder.Services.AddTransient<IMicrocontrollerService, MicrocontrollerService>();
 builder.Services.AddSingleton<IKnownTopicsCrudService, KnownTopicsDatabaseService>();
 builder.Services.AddSingleton<IScriptCrudService, ScriptDatabaseService>();

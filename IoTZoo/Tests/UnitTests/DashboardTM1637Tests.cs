@@ -160,7 +160,7 @@ public class DashboardTM1637Tests
         Assert.Contains("#333333", segments);
         Assert.DoesNotContain("#ff7777", segments);
         var digits = svg.Elements(ns + "g").Where(group => group.Attribute("transform") != null).ToArray();
-        Assert.Single(digits.Where(digit => (string?)digit.Element(ns + "circle")?.Attribute("fill") == "#ffffff"));
+        Assert.Single(digits, digit => (string?)digit.Element(ns + "circle")?.Attribute("fill") == "#ffffff");
     }
 
     [Theory]

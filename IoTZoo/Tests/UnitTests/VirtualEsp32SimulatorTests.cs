@@ -178,8 +178,8 @@ public class VirtualEsp32SimulatorTests
 
         try
         {
-            await observer.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).Build());
-            await observer.SubscribeAsync($"{namespaceName}/{projectName}/esp32/#", MqttQualityOfServiceLevel.AtLeastOnce);
+            await observer.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).Build(), TestContext.Current.CancellationToken);
+            await observer.SubscribeAsync($"{namespaceName}/{projectName}/esp32/#", MqttQualityOfServiceLevel.AtLeastOnce, TestContext.Current.CancellationToken);
             await simulator.StartAsync(projectName);
             macAddress = simulator.MacAddress;
             string baseTopic = $"{namespaceName}/{projectName}/esp32/{simulator.MacAddress}";
@@ -226,11 +226,11 @@ public class VirtualEsp32SimulatorTests
             currentNamespace = namespaceName;
             string connectionString = $"Data Source=virtual-test-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
             using var database = new SqliteConnection(SqliteDatabaseInitializer.ToAbsoluteConnectionString(connectionString));
-            await database.OpenAsync();
+            await database.OpenAsync(TestContext.Current.CancellationToken);
             using (var command = database.CreateCommand())
             {
                 command.CommandText = "CREATE TABLE microcontroller (micro_controller_id INTEGER PRIMARY KEY, mac_address TEXT)";
-                await command.ExecuteNonQueryAsync();
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
             }
             var serviceOptions = Options.Create(new AppSettings { ConnectionStringSqlite = connectionString });
             using var controllerService = new MicrocontrollerService(serviceOptions, NullLogger<DataServiceBase>.Instance, transfer.Object, Mock.Of<IProjectCrudService>());
@@ -241,11 +241,11 @@ public class VirtualEsp32SimulatorTests
             var controller = new KnownMicrocontroller { MacAddress = macAddress, ProjectName = projectName, BoardType = "esp32" };
             await controllerService.RequestDeviceConfiguration(controller);
             await controllerService.RequestAliveMessageAsync(controller);
-            var capabilities = (await receivedCapabilities.Task.WaitAsync(TimeSpan.FromSeconds(5))).SupportedDevices!;
+            var capabilities = (await receivedCapabilities.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).SupportedDevices!;
             Assert.True(capabilities["TM1637_4"]);
             Assert.True(capabilities["TM1637_6"]);
             Assert.True(capabilities["BUTTON"]);
-            Assert.Equal(5, (await receivedConfiguration.Task.WaitAsync(TimeSpan.FromSeconds(5))).Count);
+            Assert.Equal(5, (await receivedConfiguration.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Count);
             Assert.Equal(5, controllerService.ConnectedDevicesList.Count);
 
             var unconfigured = new KnownMicrocontroller { MacAddress = "02:00:00:00:00:FE", ProjectName = projectName, BoardType = "esp32" };
@@ -270,10 +270,10 @@ public class VirtualEsp32SimulatorTests
             await Publish(observer, $"{baseTopic}/device_config", "[]");
             await Publish(observer, $"{unconfiguredBase}/device_config", "not-json");
             await Publish(observer, $"{unconfiguredBase}/device_config", "");
-            Assert.Empty(await emptyConfiguration.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Empty(await emptyConfiguration.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             await Publish(observer, $"{unconfiguredBase}/device_config", JsonSerializer.Serialize(devices));
             await Publish(observer, $"{unconfiguredBase}/alive", JsonSerializer.Serialize(new AliveMessage { Microcontroller = unconfigured }));
-            await markerAlive.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await markerAlive.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(1, configEvents);
             Assert.Empty(controllerService.ConnectedDevicesList);
 
@@ -287,7 +287,7 @@ public class VirtualEsp32SimulatorTests
             retryService.OnReceivedAliveMessage += message => retryAlive.TrySetResult(message);
             retrySettings = new MqttBrokerSettings { Ip = "127.0.0.1", Port = port };
             await retryService.RequestAliveMessageAsync(controller);
-            Assert.True((await retryAlive.Task.WaitAsync(TimeSpan.FromSeconds(5))).SupportedDevices!["TM1637_4"]);
+            Assert.True((await retryAlive.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).SupportedDevices!["TM1637_4"]);
             currentNamespace = "changed";
 
             await Publish(observer, $"other/{projectName}/esp32/{macAddress}/tm1637_4/2/time", "10:00");
@@ -305,7 +305,7 @@ public class VirtualEsp32SimulatorTests
                 }
             };
             await Publish(observer, displayTopic.Topic, "17:32");
-            await updatedDisplay.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await updatedDisplay.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("17:32", simulator.DisplayValues[2]);
             foreach (var (suffix, value) in new[] { ("time", "23:59:58"), ("time", "12:34"), ("number", "999999"), ("number", "-99999"), ("number", "1.23456") })
             {
@@ -319,7 +319,7 @@ public class VirtualEsp32SimulatorTests
                 try
                 {
                     await Publish(observer, $"{baseTopic}/tm1637_6/2/{suffix}", value);
-                    await sixUpdated.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    await sixUpdated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
                     Assert.Equal(value, simulator.Display6Values[2]);
                     Assert.Equal("17:32", simulator.DisplayValues[2]);
                 }
@@ -348,7 +348,7 @@ public class VirtualEsp32SimulatorTests
                 try
                 {
                     await Publish(observer, numberTopic.Topic, value);
-                    await numberDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    await numberDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
                     Assert.Equal(value, simulator.DisplayValues[2]);
                 }
                 finally
@@ -370,7 +370,7 @@ public class VirtualEsp32SimulatorTests
                     timeDisplayed.TrySetResult();
             };
             await Publish(observer, displayTopic.Topic, "08:15");
-            await timeDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await timeDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("08:15", simulator.DisplayValues[2]);
 
             await simulator.StopAsync();
@@ -415,7 +415,7 @@ public class VirtualEsp32SimulatorTests
                     restartedDisplay.TrySetResult();
             };
             await Publish(observer, displayTopic.Topic, "18:45");
-            await restartedDisplay.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await restartedDisplay.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("18:45", restarted.DisplayValues[2]);
             var restartedSix = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             restarted.StateChanged += () =>
@@ -424,7 +424,7 @@ public class VirtualEsp32SimulatorTests
                     restartedSix.TrySetResult();
             };
             await Publish(observer, $"{baseTopic}/tm1637_6/2/number", "654321");
-            await restartedSix.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await restartedSix.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("654321", restarted.Display6Values[2]);
             Assert.Equal("18:45", restarted.DisplayValues[2]);
             var restartedNumber = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -434,7 +434,7 @@ public class VirtualEsp32SimulatorTests
                     restartedNumber.TrySetResult();
             };
             await Publish(observer, numberTopic.Topic, "42");
-            await restartedNumber.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await restartedNumber.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("42", restarted.DisplayValues[2]);
             await Publish(observer, $"{baseTopic}/status", "device_config");
             var config = await ReadMessage(messages, $"{baseTopic}/device_config");
@@ -458,7 +458,7 @@ public class VirtualEsp32SimulatorTests
         finally
         {
             await simulator.StopAsync();
-            if (observer.IsConnected) await observer.DisconnectAsync();
+            if (observer.IsConnected) await observer.DisconnectAsync(cancellationToken: CancellationToken.None);
             await server.StopAsync();
             server.Dispose();
             if (!string.IsNullOrEmpty(macAddress)) await store.DeleteAsync(macAddress);
@@ -473,7 +473,8 @@ public class VirtualEsp32SimulatorTests
 
     private static async Task<MqttApplicationMessage> ReadMessage(Channel<MqttApplicationMessage> channel, string topic)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
         while (true)
         {
             var message = await channel.Reader.ReadAsync(timeout.Token);
@@ -485,6 +486,6 @@ public class VirtualEsp32SimulatorTests
     {
         var message = new MqttApplicationMessageBuilder().WithTopic(topic).WithPayload(payload)
             .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce).Build();
-        Assert.True((await client.PublishAsync(message)).IsSuccess);
+        Assert.True((await client.PublishAsync(message, TestContext.Current.CancellationToken)).IsSuccess);
     }
 }

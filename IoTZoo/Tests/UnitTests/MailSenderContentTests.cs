@@ -45,6 +45,7 @@ public class MailSenderContentTests
 
         var message = MailSenderService.CreateMessage(email, new MailSenderConfig());
         Assert.Equal("Wettervorhersage", message.Subject);
+        Assert.NotNull(email.Content);
         Assert.Equal(email.Content.Text, message.TextBody);
         topics.Verify(x => x.GetKnownTopicByTopicName("picea", "weather_forecast"), Times.Once);
     }

@@ -176,7 +176,72 @@ namespace IotZoo
 
     String Settings::getMqttBrokerIp(const String& fallbackValue)
     {
-        return getDataString("MqttBrokerIp", fallbackValue);
+        String configuredValue = getProvisioningValue("MqttBrokerIp");
+        return configuredValue.length() > 0 ? configuredValue : getDataString("MqttBrokerIp", fallbackValue);
+    }
+
+    bool Settings::saveProvisioningSettings(const String& wifiSsid, const String& wifiPassword, const String& mqttBrokerIp,
+                                            unsigned short mqttBrokerPort, const String& mqttUserName, const String& mqttPassword,
+                                            const String& namespaceName, const String& projectName)
+    {
+        if (wifiSsid.length() == 0 || mqttBrokerIp.length() == 0 || mqttBrokerPort == 0 ||
+            !preferences.begin(NamespaceNameConfig, false))
+        {
+            return false;
+        }
+
+        auto saveValue = [this](const char* key, const String& value) {
+            size_t written = preferences.putString(key, value);
+            return written == value.length() && preferences.isKey(key) && preferences.getString(key) == value;
+        };
+        bool ok = saveValue("WifiSsid", wifiSsid);
+        ok = saveValue("WifiPassword", wifiPassword) && ok;
+        ok = saveValue("MqttBrokerIp", mqttBrokerIp) && ok;
+        ok = saveValue("MqttBrokerPort", String(mqttBrokerPort)) && ok;
+        ok = saveValue("MqttUserName", mqttUserName) && ok;
+        ok = saveValue("MqttPassword", mqttPassword) && ok;
+        ok = saveValue("NamespaceName", namespaceName) && ok;
+        ok = saveValue("ProjectName", projectName) && ok;
+        preferences.end();
+        return ok;
+    }
+
+    String Settings::getProvisioningValue(const char* key)
+    {
+        if (!preferences.begin(NamespaceNameConfig, true))
+        {
+            return "";
+        }
+
+        String value = preferences.getString(key, "");
+        preferences.end();
+        return value;
+    }
+
+    String Settings::getWifiSsid()
+    {
+        return getProvisioningValue("WifiSsid");
+    }
+
+    String Settings::getWifiPassword()
+    {
+        return getProvisioningValue("WifiPassword");
+    }
+
+    unsigned short Settings::getMqttBrokerPort()
+    {
+        long port = getProvisioningValue("MqttBrokerPort").toInt();
+        return port > 0 && port <= 65535 ? static_cast<unsigned short>(port) : 1883;
+    }
+
+    String Settings::getMqttUserName()
+    {
+        return getProvisioningValue("MqttUserName");
+    }
+
+    String Settings::getMqttPassword()
+    {
+        return getProvisioningValue("MqttPassword");
     }
 
     /// @brief Sets the Namespace Name. This is a prefix of every MQTT Topic. <NamespaceName>/<ProjectName>/

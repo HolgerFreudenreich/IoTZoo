@@ -15,7 +15,7 @@
 #ifdef USE_TM1637_4
 #include "TM1637DisplayBase.hpp"
 #include "TM1637TinyDisplay.h"
-#include "internalMqtt/InternalMqtt.h"
+#include "InternalMqtt/InternalMqtt.h"
 
 namespace IotZoo
 {

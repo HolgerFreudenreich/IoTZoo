@@ -43,7 +43,7 @@ public class TM1637ConnectionTests
             Assert.NotNull(display);
             XNamespace ns = "http://www.w3.org/2000/svg";
             XElement initial = XElement.Parse(output.ToHtmlString());
-            var connector = Assert.Single(initial.Elements(ns + "g").Where(group => (string?)group.Attribute("class") == "tm1637-connections"));
+            var connector = Assert.Single(initial.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections");
             Assert.Equal(9, connector.Elements(ns + "rect").Count());
             var initialDigits = initial.Elements(ns + "g").Where(group => group.Attribute("transform") != null).Select(group => group.ToString()).ToArray();
             Assert.Equal(digitCount, initialDigits.Length);
@@ -58,7 +58,7 @@ public class TM1637ConnectionTests
 
             await display.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TM1637DisplayBase.ShowConnections)] = true }));
             XElement visible = XElement.Parse(output.ToHtmlString());
-            Assert.Equal(connector.ToString(), Assert.Single(visible.Elements(ns + "g").Where(group => (string?)group.Attribute("class") == "tm1637-connections")).ToString());
+            Assert.Equal(connector.ToString(), Assert.Single(visible.Elements(ns + "g"), group => (string?)group.Attribute("class") == "tm1637-connections").ToString());
         });
     }
 

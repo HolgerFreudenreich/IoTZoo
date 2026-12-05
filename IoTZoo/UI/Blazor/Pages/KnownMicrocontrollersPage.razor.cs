@@ -26,6 +26,7 @@ namespace IotZoo.Pages;
 public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 {
     TimerService timerService = null!;
+    private readonly CancellationTokenSource disposalCancellation = new();
 
     [Inject]
     protected IMicrocontrollerService MicrocontrollerService
@@ -331,6 +332,35 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
         }
     }
 
+    public async Task OpenOtaUpdateDialogAsync(KnownMicrocontroller microcontroller)
+    {
+        if (microcontroller.Online != true || string.IsNullOrWhiteSpace(microcontroller.IpAddress) || microcontroller.FirmwareVersion == "virtual")
+        {
+            Snackbar.Add("OTA updates are not available for this microcontroller.", Severity.Warning);
+            return;
+        }
+
+        var parameters = new DialogParameters { [nameof(EspOtaUpdateDialogBase.Microcontroller)] = microcontroller };
+        var dialog = await DialogService.ShowAsync<EspOtaUpdateDialog>("OTA Firmware Update", parameters, GetDialogOptions());
+        var result = await dialog.Result;
+        if (result?.Canceled == false && result.Data is true)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), disposalCancellation.Token);
+            }
+            catch (OperationCanceledException) when (disposalCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!disposalCancellation.IsCancellationRequested)
+            {
+                await LoadData();
+            }
+        }
+    }
+
     /// <summary>
     /// Post the settings to the microcontroller via REST interface.
     /// </summary>
@@ -343,6 +373,7 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 
     public void Dispose()
     {
+        disposalCancellation.Cancel();
         timerService?.Dispose();
     }
 }
