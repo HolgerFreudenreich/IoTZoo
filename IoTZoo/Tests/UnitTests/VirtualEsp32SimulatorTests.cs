@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -403,11 +415,12 @@ public class VirtualEsp32SimulatorTests
             var aliveMessage = JsonSerializer.Deserialize<AliveMessage>(alive.ConvertPayloadToString())!;
             Assert.Equal(macAddress, aliveMessage.Microcontroller.MacAddress);
             Assert.NotNull(aliveMessage.SupportedDevices);
-            Assert.Equal(4, aliveMessage.SupportedDevices.Count);
+            Assert.Equal(5, aliveMessage.SupportedDevices.Count);
             Assert.True(aliveMessage.SupportedDevices["TM1637_4"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_6"]);
             Assert.True(aliveMessage.SupportedDevices["BUTTON"]);
             Assert.True(aliveMessage.SupportedDevices["SWITCH"]);
+            Assert.True(aliveMessage.SupportedDevices["BUZZER"]);
             var restartedDisplay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             restarted.StateChanged += () =>
             {
