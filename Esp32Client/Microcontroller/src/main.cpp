@@ -11,7 +11,6 @@
 // --------------------------------------------------------------------------------------------------------------------
 // Includes
 // --------------------------------------------------------------------------------------------------------------------
-#include "ConnectionSettings.hpp"
 #include "DebugHelper.hpp"
 #include "Defines.hpp"
 #include "pocos/Microcontroller.hpp"
@@ -164,7 +163,7 @@ enum class DayMode
 // --------------------------------------------------------------------------------------------------------------------
 // Global variables
 // --------------------------------------------------------------------------------------------------------------------
-String firmwareVersion = "0.2.8";
+String firmwareVersion = "0.3.2";
 
 bool          doRestart         = false;
 unsigned long aliveCounter      = 0;
@@ -290,7 +289,7 @@ String getNamespaceAndProjectNameForTopic()
     {
         namespaceName += "/";
     }
-    String projectName = settings->getProjectName(ProjectNameFallback);
+    String projectName = settings->getProjectName("");
     if (projectName.length() > 0)
     {
         projectName += "/";
@@ -399,9 +398,9 @@ String serializeMicrocontroller()
     Microcontroller microcontroller;
     microcontroller.MacAddress      = macAddress;
     microcontroller.IpAddress       = WiFi.localIP().toString();
-    microcontroller.IpMqttBroker    = settings->getMqttBrokerIp(MqttBrokerIpFallback);
+    microcontroller.IpMqttBroker    = settings->getMqttBrokerIp("");
     microcontroller.BoardType       = identifyBoard();
-    microcontroller.ProjectName     = settings->getProjectName(ProjectNameFallback);
+    microcontroller.ProjectName     = settings->getProjectName("");
     microcontroller.NamespaceName   = settings->getNamespaceName("iotzoo");
     microcontroller.FirmwareVersion = firmwareVersion;
     StaticJsonDocument<256> doc;
@@ -425,7 +424,7 @@ void addMicrocontrollerNestedJsonObject(JsonDocument* jsonDocument)
     JsonObject jsonObjectMicrocontroller         = jsonDocument->createNestedObject("Microcontroller");
     jsonObjectMicrocontroller["MacAddress"]      = WiFi.getHostname();
     jsonObjectMicrocontroller["IpAddress"]       = WiFi.localIP();
-    jsonObjectMicrocontroller["ProjectName"]     = settings->getProjectName(ProjectNameFallback);
+    jsonObjectMicrocontroller["ProjectName"]     = settings->getProjectName("");
     jsonObjectMicrocontroller["FirmwareVersion"] = firmwareVersion;
     jsonObjectMicrocontroller["BoardType"]       = identifyBoard();
 }
@@ -1900,17 +1899,104 @@ void handlePostMicrocontrollerConfig()
 }
 
 #endif // USE_REST_SERVER
+#endif // USE_REST_SERVER
 
+#if defined(ARDUINO_ARCH_ESP32) || defined(ARDUINO_ESP32_DEV)
+void processSerialProvisioningLine(const String& line)
+{
+    if (line == "IOTZOO_HELLO")
+    {
+        Serial.println("IOTZOO_SERIAL_READY");
+        return;
+    }
+
+    const String prefix = "IOTZOO_CONFIG:";
+    if (!line.startsWith(prefix))
+    {
+        return;
+    }
+
+    DynamicJsonDocument config(1536);
+    if (deserializeJson(config, line.substring(prefix.length())))
+    {
+        Serial.println("IOTZOO_CONFIG_ERROR");
+        return;
+    }
+
+    String wifiSsid = config["WifiSsid"].as<String>();
+    String wifiPassword = config["WifiPassword"].as<String>();
+    String mqttBrokerIp = config["MqttBrokerIp"].as<String>();
+    String mqttUserName = config["MqttUserName"].as<String>();
+    String mqttPassword = config["MqttPassword"].as<String>();
+    String namespaceName = config["NamespaceName"].as<String>();
+    String projectName = config["ProjectName"].as<String>();
+    unsigned int mqttBrokerPort = config["MqttBrokerPort"] | 0;
+
+    if (wifiSsid.length() == 0 || wifiSsid.length() > 32 || wifiPassword.length() > 63 || mqttBrokerIp.length() == 0 ||
+        mqttBrokerIp.length() > 253 || mqttBrokerPort == 0 || mqttBrokerPort > 65535 || mqttUserName.length() > 128 ||
+        mqttPassword.length() > 128 || namespaceName.length() == 0 || namespaceName.length() > 64 || projectName.length() == 0 ||
+        projectName.length() > 64)
+    {
+        Serial.println("IOTZOO_CONFIG_ERROR");
+        return;
+    }
+
+    if (!settings->saveProvisioningSettings(wifiSsid, wifiPassword, mqttBrokerIp, static_cast<unsigned short>(mqttBrokerPort),
+                                            mqttUserName, mqttPassword, namespaceName, projectName))
+    {
+        Serial.println("IOTZOO_CONFIG_ERROR");
+        return;
+    }
+
+    Serial.println("IOTZOO_CONFIG_OK");
+    Serial.flush();
+    doRestart = true;
+}
+
+void processSerialProvisioning()
+{
+    static String line;
+    while (Serial.available() > 0)
+    {
+        char character = static_cast<char>(Serial.read());
+        if (character == '\r')
+        {
+            continue;
+        }
+        if (character == '\n')
+        {
+            processSerialProvisioningLine(line);
+            line = "";
+            continue;
+        }
+        if (line.length() < 1024)
+        {
+            line += character;
+        }
+        else
+        {
+            line = "";
+            Serial.println("IOTZOO_CONFIG_ERROR");
+        }
+    }
+}
+#endif
+
+#ifdef USE_REST_SERVER
 void connectToWiFi()
 {
-    debug("Connecting to " << ssid);
+    WiFi.mode(WIFI_STA);
+    String wifiSsid = settings->getWifiSsid();
+    if (wifiSsid.length() == 0)
+    {
+        Serial.println("IOTZOO_CONFIG_REQUIRED");
+        return;
+    }
 
-    WiFi.begin(ssid, password);
-
+    String wifiPassword = settings->getWifiPassword();
+    debug("Connecting to configured Wi-Fi network");
+    WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
     WiFi.setAutoReconnect(true);
-
-    debug("Connected. IP: " + String(WiFi.localIP()));
-    debug("AutoReconnect: " + String(WiFi.getAutoReconnect()));
 }
 #endif
 
@@ -1977,6 +2063,9 @@ void connectToHeartRateSensor(int advertisingTimeout)
 // ------------------------------------------------------------------------------------------------
 void setup()
 {
+#if defined(ARDUINO_ARCH_ESP32)
+    Serial.setRxBufferSize(2048);
+#endif
     Serial.begin(115200);
     debug("*** SETUP ***");
 
@@ -2048,15 +2137,14 @@ void setup()
         mqttClientName[i] = macAddress[i];
     }
 
-    String strMqttBrokerIp = settings->getMqttBrokerIp(MqttBrokerIpFallback);
-    debug("MQTT Broker Ip: " + strMqttBrokerIp);
-    char* mqttBrokerIp = new char[18]();
-    for (int i = 0; i < 17; i++)
-    {
-        mqttBrokerIp[i] = strMqttBrokerIp[i];
-    }
+    static String mqttBrokerIp = settings->getMqttBrokerIp("");
+    static String wifiSsid = settings->getWifiSsid();
+    static String wifiPassword = settings->getWifiPassword();
+    static String mqttUserName = settings->getMqttUserName();
+    static String mqttPassword = settings->getMqttPassword();
 
-    mqttClient = new MqttClient(mqttClientName, ssid, password, mqttBrokerIp, MqttBrokerPortFallback, MqttUserName.c_str(), MqttPassword.c_str());
+    mqttClient = new MqttClient(mqttClientName, wifiSsid.c_str(), wifiPassword.c_str(), mqttBrokerIp.c_str(),
+                                settings->getMqttBrokerPort(), mqttUserName.c_str(), mqttPassword.c_str());
 
     debug("BaseTopic: " + getBaseTopic());
 #endif // USE_MQTT
@@ -2087,6 +2175,7 @@ void setup()
     xTaskCreate(heartRateSensorLoop, "HeartRateSensorLoop", 4096, nullptr, 1, nullptr);
 #endif // USE_BLE_HEART_RATE_SENSOR
 
+    Serial.println("IOTZOO_SERIAL_READY");
 } // setup
 
 #ifdef USE_MQTT
@@ -2366,6 +2455,19 @@ void loop()
 {
     try
     {
+#if defined(ARDUINO_ARCH_ESP32) || defined(ARDUINO_ESP32_DEV)
+        processSerialProvisioning();
+        if (doRestart)
+        {
+            restart();
+        }
+        if (settings->getWifiSsid().length() == 0)
+        {
+            delay(10);
+            return;
+        }
+#endif
+
         if (WiFi.status() != WL_CONNECTED)
         {
             debug("🛜 🚫");

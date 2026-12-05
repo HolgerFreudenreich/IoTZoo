@@ -2,40 +2,81 @@
 
 @page "/FlashFirmware"
 
+<IotZoo.Components.ServerUsbInstaller Defaults="ProvisioningDefaults" />
 <br />
-<MudImage Src="./Projects/Images/esp32.svg" Width="600" Class="rounded-lg"> </MudImage>
+<MudPaper Class="pa-4" Elevation="2">
+    <MudText Typo="Typo.h5">Alternative: Install via This Computer's USB</MudText>
+    <MudText>Connect an ESP32 DevKit to this computer via USB. Flashing takes place directly in the browser; the IoTZoo server does not access the USB port.</MudText>
+    <MudText>Use Chrome or Edge and open IoTZoo via HTTPS or localhost. For Docker installations, see the HTTPS setup in the README and use port 8443.</MudText>
+    <br />
+    <esp-web-install-button manifest="/firmware/esp32dev/manifest.json"></esp-web-install-button>
+    <MudText Typo="Typo.caption">During installation, select the serial port and confirm the flash operation.</MudText>
+
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.h6">Set Up the Connection</MudText>
+    <MudText>After flashing, enter the Wi-Fi and MQTT settings. The values are processed only in the browser and sent directly to the microcontroller via USB.</MudText>
+    <MudText>Verify the MQTT address is reachable by the ESP32 and check the project and namespace. Passwords are never prefilled; empty values will overwrite existing passwords.</MudText>
+    <MudText>Close the flash dialog and any serial monitor before sending the configuration. The ESP32 must have the current IoTZoo firmware installed.</MudText>
+
+    @* Native inputs keep browser USB credentials out of Blazor's server-side input events. *@
+    <form id="firmwareProvisioningForm" autocomplete="off" onsubmit="return false">
+        <div class="firmware-field">
+            <label for="wifiSsid">Wi-Fi network name (SSID)</label>
+            <input id="wifiSsid" name="wifiSsid" maxlength="32" required autocomplete="off" />
+        </div>
+        <div class="firmware-field">
+            <label for="wifiPassword">Wi-Fi password</label>
+            <input id="wifiPassword" name="wifiPassword" type="password" maxlength="63" autocomplete="new-password" />
+        </div>
+        <div class="firmware-field">
+            <label for="mqttBrokerIp">MQTT broker address</label>
+            <input id="mqttBrokerIp" name="mqttBrokerIp" maxlength="253" value="@ProvisioningDefaults.MqttBrokerIp" required autocomplete="off" />
+        </div>
+        <div class="firmware-field">
+            <label for="mqttBrokerPort">MQTT port</label>
+            <input id="mqttBrokerPort" name="mqttBrokerPort" type="number" min="1" max="65535" value="@ProvisioningDefaults.MqttBrokerPort" required />
+        </div>
+        <div class="firmware-field">
+            <label for="mqttUserName">MQTT username (optional)</label>
+            <input id="mqttUserName" name="mqttUserName" maxlength="128" value="@ProvisioningDefaults.MqttUserName" autocomplete="off" />
+        </div>
+        <div class="firmware-field">
+            <label for="mqttPassword">MQTT password (optional)</label>
+            <input id="mqttPassword" name="mqttPassword" type="password" maxlength="128" autocomplete="new-password" />
+        </div>
+        <div class="firmware-field">
+            <label for="namespaceName">Namespace</label>
+            <input id="namespaceName" name="namespaceName" maxlength="64" value="@ProvisioningDefaults.NamespaceName" required autocomplete="off" />
+        </div>
+        <div class="firmware-field">
+            <label for="projectName">Project name</label>
+            <input id="projectName" name="projectName" maxlength="64" value="@ProvisioningDefaults.ProjectName" required autocomplete="off" />
+        </div>
+        <button type="submit" id="firmwareProvisioningSubmit" class="firmware-submit">Send configuration via USB</button>
+        <p id="firmwareProvisioningStatus" role="status" aria-live="polite"></p>
+    </form>
+</MudPaper>
+
+<style>
+    .firmware-field { margin: 0.75rem 0; max-width: 32rem; }
+    .firmware-field label { display: block; margin-bottom: 0.25rem; }
+    .firmware-field input, .firmware-field select { box-sizing: border-box; padding: 0.5rem; width: 100%; }
+    .firmware-submit { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); border: 0; border-radius: 4px; padding: 0.75rem 1.25rem; font-weight: 600; cursor: pointer; }
+    .firmware-submit:hover { background: var(--mud-palette-primary-darken); }
+    .firmware-submit:focus-visible { outline: 3px solid var(--mud-palette-primary); outline-offset: 3px; }
+    .firmware-submit:disabled { opacity: 0.6; cursor: wait; }
+</style>
 <br />
-<br />
-<MudText>1. Install <MudLink OnClick="@(() => OpenBrowserTab("https://code.visualstudio.com/"))">Visual Studio Code (VS Code)</MudLink></MudText>
-<br />
-<MudText>2. Install <MudLink OnClick="@(() => OpenBrowserTab("https://platformio.org/"))">Platform IO</MudLink></MudText>
-<br />
-<MudText>3. Optional: Install WOKWI for VS Code if you want to simulate an ESP32 microcontroller and do not have a real one yet. <MudLink Href="https://docs.wokwi.com/vscode/getting-started">WOKWI</MudLink></MudText>
-<br />
-<MudText>4. Open the solution in Visual Studio Code with PlatformIO</MudText>
-<br />
-<MudImage Src="./Projects/Images/platformioopenproject.png" Width="600" Class="rounded-lg"> </MudImage>
-<br />
-<br />
-<MudText>Navigate to the folder that contains platformio.ini and click the button 'Open "Microcontroller"'.</MudText>
-<br />
-<MudImage Src="./Projects/Images/platformioopenproject2.png" Width="600" Class="rounded-lg"></MudImage>
-<br />
-<br />
-<MudText>5. Open defines.cpp</MudText>
-<br />
-<MudImage Src="./Projects/Images/openmaincpp.png" Width="900" Class="rounded-lg"></MudImage>
-<MudText>Uncomment the #define lines for all devices you want to connect to your microcontroller.</MudText>
-<br />
-<MudText>6. Open ConnectionSettings.hpp and enter your WiFi settings.</MudText>
-<br />
-<MudText>7. Connect the microcontroller via USB, or skip this step if you use WOKWI.</MudText>
-<br />
-<MudText>8. Compile and upload the firmware to the microcontroller.</MudText>
-<br />
-<MudImage Src="./Projects/Images/upload.png" Width="600" Class="rounded-lg"> </MudImage>
-<br />
-<br />
-<MudText>9. Optional: To <b>simulate the microcontroller</b>, press F1 in VS Code and choose Wokwi: Start Simulator.</MudText>
-<MudImage Src="./Projects/Images/startsimulator.png" Width="900" Class="rounded-lg"> </MudImage>
-<MudText>Edit <MudLink OnClick="@(() => OpenBrowserTab("https://docs.wokwi.com/diagram-format/"))" >diagram.json</MudLink>. This file defines the simulated components, their properties, and how they are connected.</MudText>
+<MudExpansionPanels Class="mt-4">
+    <MudExpansionPanel Text="Manual PlatformIO Instructions">
+        <MudText>To make custom firmware changes, you can still use Visual Studio Code with <MudLink Href="https://platformio.org/">PlatformIO</MudLink>.</MudText>
+        <MudText>Open the folder containing platformio.ini and edit Defines.hpp to enable supported device features.</MudText>
+        <MudImage Src="./Projects/Images/platformioopenproject.png" Width="600" Class="rounded-lg" />
+        <MudImage Src="./Projects/Images/platformioopenproject2.png" Width="600" Class="rounded-lg" />
+        <MudImage Src="./Projects/Images/openmaincpp.png" Width="900" Class="rounded-lg" />
+        <MudText>Build and upload the firmware using PlatformIO. You can then configure the connection settings above via USB.</MudText>
+        <MudImage Src="./Projects/Images/upload.png" Width="600" Class="rounded-lg" />
+        <MudText>Optional: Use WOKWI: Start Simulator to start the simulation in VS Code.</MudText>
+        <MudImage Src="./Projects/Images/startsimulator.png" Width="900" Class="rounded-lg" />
+    </MudExpansionPanel>
+</MudExpansionPanels>

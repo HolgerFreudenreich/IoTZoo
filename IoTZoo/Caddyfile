@@ -1,0 +1,9 @@
+{
+	 auto_https disable_redirects
+	 skip_install_trust
+}
+
+https://{$IOTZOO_HOST}:443 {
+	 tls internal
+	 reverse_proxy iotzoo:8080
+}

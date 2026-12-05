@@ -1,3 +1,15 @@
+// --------------------------------------------------------------------------------------------------------------------
+//      ____    ______   _____
+//     /  _/___/_  __/  /__  / ____  ____
+//     / // __ \/ /       / / / __ \/ __ \
+//   _/ // /_/ / /       / /_/ /_/ / /_/ /
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
+// --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2026 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 using System.Net;
 using System.Net.Sockets;
 using Domain.Interfaces;
@@ -50,8 +62,10 @@ public class VirtualEsp32ManagerTests
             var starts = await Task.WhenAll(TryStartAsync(manager, firstMac), TryStartAsync(manager, firstMac));
             var first = Assert.Single(starts, instance => instance is not null)!;
             Assert.Single(starts, instance => instance is null);
-            var second = await manager.StartAsync("first", secondMac);
-            var third = await manager.StartAsync("second", thirdMac);
+            await manager.StartSavedAsync();
+            var second = Assert.Single(manager.Instances, instance => instance.MacAddress == secondMac);
+            var third = Assert.Single(manager.Instances, instance => instance.MacAddress == thirdMac);
+            await manager.StartSavedAsync();
             Assert.Equal(3, manager.Instances.Count);
             Assert.Equal($"labor/first/esp32/{firstMac}", first.BaseTopic);
             Assert.Equal($"labor/second/esp32/{thirdMac}", third.BaseTopic);

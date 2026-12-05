@@ -35,7 +35,7 @@ public class HueBridgeLoggingTests
         service.Failure = new JsonException("Invalid response");
 
         await Task.WhenAll(Enumerable.Range(0, 50).Select(_ => Task.Run(() => service.SetLightBrightness(1, 50))));
-        Assert.Empty(logger.Errors.Where(e => e.Exception is JsonException));
+        Assert.DoesNotContain(logger.Errors, e => e.Exception is JsonException);
         Assert.Equal(50, service.FetchCount);
     }
 

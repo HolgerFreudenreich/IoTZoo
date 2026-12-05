@@ -93,6 +93,8 @@ builder.Services.AddSingleton<IUnlockAttemptTracker, UnlockAttemptTracker>();
 builder.Services.AddSingleton<IProjectCrudService, ProjectDatabaseService>();
 builder.Services.AddSingleton<VirtualEsp32Store>();
 builder.Services.AddSingleton<VirtualEsp32Manager>();
+builder.Services.AddSingleton<ServerUsbEsp32Service>();
+builder.Services.AddSingleton<EspOtaUploader>();
 builder.Services.AddTransient<IMicrocontrollerService, MicrocontrollerService>();
 builder.Services.AddSingleton<IKnownTopicsCrudService, KnownTopicsDatabaseService>();
 builder.Services.AddSingleton<IScriptCrudService, ScriptDatabaseService>();
@@ -183,6 +185,15 @@ catch (MqttCommunicationTimedOutException exception)
 catch (Exception exception)
 {
     Console.WriteLine(exception.GetBaseException().Message);
+}
+
+try
+{
+    await app.Services.GetRequiredService<VirtualEsp32Manager>().StartSavedAsync();
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not start all saved virtual ESP32 controllers.");
 }
 
 _ = app.Services.GetService<ICronService>();

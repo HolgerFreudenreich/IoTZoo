@@ -12,7 +12,7 @@
 #include "Defines.hpp"
 #ifdef USE_RD_03D
 
-#include "RD03D.hpp"
+#include "Rd03D.hpp"
 
 #include <ArduinoJson.h>
 

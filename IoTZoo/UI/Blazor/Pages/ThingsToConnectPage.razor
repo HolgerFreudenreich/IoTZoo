@@ -27,6 +27,8 @@
 <br />
 <MudText Typo="Typo.h6">Buzzer</MudText>
 <br />
+<MudText>The virtual ESP32 supports KY-006 buzzer sequences. Each action specifies FrequencyHz and DurationMs; a frequency of 0 is a pause. Open the simulator page and enable audio in the browser to hear the sequence. Beeps are also shown graphically.</MudText>
+<Buzzer Label="KY-006" />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/buzzer/<index>/beep"
                      ExamplePayload="[{'FrequencyHz': 1000, 'DurationMs': 200}, {'FrequencyHz': 0, 'DurationMs': 500}, {'FrequencyHz': 2000, 'DurationMs': 100}]">

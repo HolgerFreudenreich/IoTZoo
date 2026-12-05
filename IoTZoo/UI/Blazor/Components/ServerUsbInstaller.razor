@@ -1,0 +1,109 @@
+@using IotZoo.Services
+@inject ServerUsbEsp32Service Usb
+
+<MudPaper Class="pa-4 mb-4" Elevation="2">
+    <MudText Typo="Typo.h5">Install via Raspberry Pi USB</MudText>
+    <MudText>Connect the ESP32 DevKit to the Raspberry Pi with a USB data cable, then refresh and select its USB serial device.</MudText>
+    <MudText Color="Color.Warning">@ServerUsbEsp32Service.SecurityWarning HTTP connections are not encrypted.</MudText>
+    <MudText>Verify the MQTT address is reachable by the ESP32 and check the project and namespace. Passwords are never prefilled; empty values will overwrite existing passwords.</MudText>
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="RefreshDevices" Disabled="@busy" Class="mt-3">Refresh devices</MudButton>
+    <div style="max-width: 32rem">
+        <MudSelect T="string" @bind-Value="selectedDevice" Label="Raspberry Pi USB serial device" Disabled="@busy" Margin="Margin.Normal">
+            @foreach (var device in devices)
+            {
+                <MudSelectItem T="string" Value="@device">@device</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" @bind-Value="settings.WifiSsid" Label="Wi-Fi network name (SSID)" MaxLength="32" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value:get="settings.WifiPassword" @bind-Value:set="value => settings.WifiPassword = value ?? string.Empty" Label="Wi-Fi password" InputType="InputType.Password" MaxLength="63" autocomplete="new-password" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value="settings.MqttBrokerIp" Label="MQTT broker address" MaxLength="253" Disabled="@busy" Margin="Margin.Normal" />
+        <MudNumericField T="int" @bind-Value="settings.MqttBrokerPort" Label="MQTT port" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value:get="settings.MqttUserName" @bind-Value:set="value => settings.MqttUserName = value ?? string.Empty" Label="MQTT username (optional)" MaxLength="128" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value:get="settings.MqttPassword" @bind-Value:set="value => settings.MqttPassword = value ?? string.Empty" Label="MQTT password (optional)" InputType="InputType.Password" MaxLength="128" autocomplete="new-password" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value="settings.NamespaceName" Label="Namespace" MaxLength="64" Disabled="@busy" Margin="Margin.Normal" />
+        <MudTextField T="string" @bind-Value="settings.ProjectName" Label="Project name" MaxLength="64" Disabled="@busy" Margin="Margin.Normal" />
+    </div>
+    <MudCheckBox T="bool" @bind-Value="confirmFlash" Disabled="@busy" Label="I selected the correct ESP32 and understand that its firmware will be overwritten." />
+    <div class="my-3">
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="InstallAsync" Disabled="@(busy || !confirmFlash || string.IsNullOrEmpty(selectedDevice))">Flash and configure ESP32</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ProvisionAsync" Disabled="@(busy || string.IsNullOrEmpty(selectedDevice))">Send configuration only</MudButton>
+    </div>
+    <p role="status" aria-live="polite">@status</p>
+</MudPaper>
+
+@code {
+    [Parameter] public Esp32ProvisioningSettings Defaults { get; set; } = new();
+
+    private Esp32ProvisioningSettings settings = new();
+    private IReadOnlyList<string> devices = [];
+    private string selectedDevice = string.Empty;
+    private string status = "Press Refresh devices to find a connected ESP32.";
+    private bool busy;
+    private bool confirmFlash;
+
+    protected override void OnInitialized()
+    {
+        settings = new Esp32ProvisioningSettings
+        {
+            MqttBrokerIp = Defaults.MqttBrokerIp,
+            MqttBrokerPort = Defaults.MqttBrokerPort,
+            MqttUserName = Defaults.MqttUserName,
+            NamespaceName = Defaults.NamespaceName,
+            ProjectName = Defaults.ProjectName
+        };
+    }
+
+    private void RefreshDevices()
+    {
+        var result = Usb.ListDevices();
+        devices = result.Devices;
+        selectedDevice = string.Empty;
+        confirmFlash = false;
+        status = result.Status != ServerUsbStatus.Success ? Describe(result.Status) : devices.Count == 0
+            ? "No USB serial devices found. Check the cable, Raspberry Pi connection, and USB configuration in the README."
+            : "Select the ESP32 USB serial device.";
+    }
+
+    private Task InstallAsync() => RunAsync(true);
+    private Task ProvisionAsync() => RunAsync(false);
+
+    private async Task RunAsync(bool flash)
+    {
+        if (busy || string.IsNullOrEmpty(selectedDevice) || (flash && !confirmFlash)) return;
+        busy = true;
+        status = flash ? "Flashing and configuring the ESP32. Do not disconnect it..." : "Sending configuration to the ESP32...";
+        try
+        {
+            var result = flash ? await Usb.InstallAsync(selectedDevice, settings) : await Usb.ProvisionAsync(selectedDevice, settings);
+            status = result.Succeeded
+                ? (flash ? "Firmware installed and configuration sent successfully." : "Configuration sent successfully.")
+                : (result.FlashSucceeded ? "Firmware installed, but configuration failed. " : flash ? "Flashing may be incomplete. " : "") + Describe(result.Status);
+        }
+        finally
+        {
+            settings.WifiPassword = string.Empty;
+            settings.MqttPassword = string.Empty;
+            confirmFlash = false;
+            busy = false;
+        }
+    }
+
+    private static string Describe(ServerUsbStatus result) => result switch
+    {
+        ServerUsbStatus.Disabled => "Server USB access is disabled. See the Docker USB setup in the README.",
+        ServerUsbStatus.UnsupportedPlatform => "Server USB installation requires a Linux host.",
+        ServerUsbStatus.InvalidDevice => "Select a valid USB serial device.",
+        ServerUsbStatus.DeviceUnavailable => "The selected USB device is no longer available. Refresh the list.",
+        ServerUsbStatus.InvalidConfiguration => "Check the required settings, port number, and field lengths before trying again.",
+        ServerUsbStatus.FirmwareMissing => "The ESP32 firmware files are missing from the server image.",
+        ServerUsbStatus.ToolUnavailable => "The ESP32 flash tool is not available on the server.",
+        ServerUsbStatus.FlashFailed => "Flashing failed. Check the USB connection, device permissions, and ESP32 boot mode.",
+        ServerUsbStatus.HandshakeTimeout => "The ESP32 did not respond. Check the firmware and press RESET if needed.",
+        ServerUsbStatus.ProvisioningTimeout => "The ESP32 did not confirm the configuration.",
+        ServerUsbStatus.ProvisioningRejected => "The ESP32 rejected the configuration. Check the settings and try again.",
+        ServerUsbStatus.IoError => "USB communication failed. Check the device connection, permissions, and whether another application is using the port.",
+        ServerUsbStatus.TimedOut => "The operation timed out. Check the ESP32 and try again.",
+        ServerUsbStatus.Cancelled => "The operation was canceled.",
+        _ => "The USB operation returned an unexpected status."
+    };
+}

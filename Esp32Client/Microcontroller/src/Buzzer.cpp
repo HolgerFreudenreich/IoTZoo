@@ -15,12 +15,12 @@
 
 namespace IotZoo
 {
-    Buzzer::Buzzer(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, 
-        uint8_t pinBuzzer, uint8_t pinLed)
+    Buzzer::Buzzer(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, uint8_t pinBuzzer,
+                   uint8_t pinLed)
         : DeviceBase(deviceIndex, settings, mqttClient, baseTopic)
     {
-        Serial.print("Constructor Buzzer ");
-        Serial.println(toString());
+        debug("Constructor Buzzer ");
+        debug(toString());
         if (pinLed > 0)
         {
             buzzer = new ::Buzzer(pinBuzzer, pinLed);
@@ -34,13 +34,13 @@ namespace IotZoo
 
     Buzzer::~Buzzer()
     {
-        Serial.print("Destructor Buzzer");
-        Serial.println(toString());
+        debug("Destructor Buzzer");
+        debug(toString());
     }
 
     void Buzzer::beep(u_int16_t frequencyHz, u_int16_t durationMs)
     {
-        Serial.print("Beep frequencyHz: " + String(frequencyHz) + ", durationMs: " + String(durationMs));
+        debug("Beep frequencyHz: " + String(frequencyHz) + ", durationMs: " + String(durationMs));
         buzzer->sound(frequencyHz, durationMs);
     }
 
@@ -48,7 +48,8 @@ namespace IotZoo
     /// @param topics
     void Buzzer::addMqttTopicsToRegister(std::vector<Topic>* const topics) const
     {
-        topics->emplace_back(topicBeep, "[{'FrequencyHz': 1000, 'DurationMs': 100}, {'FrequencyHz': 0, 'DurationMs': "
+        topics->emplace_back(topicBeep,
+                             "[{'FrequencyHz': 1000, 'DurationMs': 100}, {'FrequencyHz': 0, 'DurationMs': "
                              "100}, {'FrequencyHz': 2000, 'DurationMs': 100}]",
                              MessageDirection::IotZooClientOutbound);
     }
@@ -59,12 +60,12 @@ namespace IotZoo
     /// @param baseTopic
     void Buzzer::onMqttConnectionEstablished()
     {
-        Serial.println("Buzzer::onMqttConnectionEstablished");
+        debug("Buzzer::onMqttConnectionEstablished");
 
         mqttClient->subscribe(topicBeep,
                               [&](const String& json)
                               {
-                                  Serial.println(topicBeep + ": " + json);
+                                  debug(topicBeep + ": " + json);
                                   StaticJsonDocument<2048> jsonDocument;
 
                                   DeserializationError error = deserializeJson(jsonDocument, json);

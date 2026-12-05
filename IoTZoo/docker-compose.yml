@@ -3,11 +3,12 @@ services:
     image: ${DOCKER_REGISTRY-}iotzoo
     restart: always
     build:
-      context: .
-      dockerfile: UI/Blazor/Dockerfile
+      context: ..
+      dockerfile: IoTZoo/UI/Blazor/Dockerfile
     ports:
       - 8085:8080
       - 1883:1883
+      - "8267:8267/tcp"
     volumes:
       - iotzoo_databases:/app/Database/Data
     environment:
@@ -18,7 +19,19 @@ services:
       - AppSettings__ConnectionStringSqliteDatabaseSettings=Data Source=./Database/Data/Settings.db
       - Serilog__WriteTo__2__Args__connectionString=Data Source=./Database/Data/Logs.db
 
-
+  iotzoo-https:
+    image: caddy:2
+    restart: always
+    depends_on:
+      - iotzoo
+    environment:
+      IOTZOO_HOST: ${IOTZOO_HOST:-raspberrypi.local}
+    ports:
+      - "8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - iotzoo_caddy_data:/data
+      - iotzoo_caddy_config:/config
 
   # postgres:
   #   image: postgres:14-alpine
@@ -37,3 +50,5 @@ services:
 
 volumes:
   iotzoo_databases:
+  iotzoo_caddy_data:
+  iotzoo_caddy_config:

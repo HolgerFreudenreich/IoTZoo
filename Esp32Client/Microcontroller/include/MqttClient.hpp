@@ -14,7 +14,7 @@
 #ifdef USE_MQTT
 
 #include "Defines.hpp"
-#include "EspmqttClient.h"
+#include "EspMQTTClient.h"
 
 #include <Arduino.h>
 
@@ -27,7 +27,7 @@ namespace IotZoo
 
       public:
         MqttClient(const char* mqttClientName, const char* wifiSsid, const char* wifiPassword, const char* mqttBrokerIp,
-                   const short mqttBrokerPort = 1883, const char* mqttUsername = nullptr, const char* mqttPassword = nullptr,
+                   const unsigned short mqttBrokerPort = 1883, const char* mqttUsername = nullptr, const char* mqttPassword = nullptr,
                    int bufferSize = 16384 * 2);
 
         virtual ~MqttClient();

@@ -37,7 +37,7 @@ namespace IotZoo
     */
 
     MqttClient::MqttClient(const char* mqttClientName, const char* wifiSsid, const char* wifiPassword, const char* mqttBrokerIp,
-                           const short mqttBrokerPort, const char* mqttUsername, const char* mqttPassword, int bufferSize)
+                           const unsigned short mqttBrokerPort, const char* mqttUsername, const char* mqttPassword, int bufferSize)
     {
         debug("Constructor MqttClient mqttServerIp: " + String(mqttBrokerIp) + ":" + String(mqttBrokerPort));
         mqttClient = new EspMQTTClient(wifiSsid,       // SSID

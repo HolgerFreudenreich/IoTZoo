@@ -1,0 +1,9 @@
+services:
+  iotzoo:
+    environment:
+      AppSettings__EnableServerUsb: "true"
+    volumes:
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 188:* rwm"
+      - "c 166:* rwm"

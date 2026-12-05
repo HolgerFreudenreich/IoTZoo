@@ -10,9 +10,11 @@
     <DockerServiceName>iotzoo</DockerServiceName>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="Caddyfile" />
     <None Include="docker-compose.override.yml">
       <DependentUpon>docker-compose.yml</DependentUpon>
     </None>
+    <None Include="docker-compose.usb.yml" />
     <None Include="docker-compose.yml" />
     <None Include=".dockerignore" />
     <None Include="wwwroot\Projects\0005\WiringOverview.svg" />

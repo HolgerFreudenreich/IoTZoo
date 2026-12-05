@@ -1,0 +1,90 @@
+@using Domain.Pocos
+@using IotZoo.Components
+
+<MudPaper Class="pa-4 mt-4" Outlined="true">
+   <MudText Typo="Typo.h6">Device wiring</MudText>
+   @if (Devices.Count == 0)
+   {
+      <MudText Typo="Typo.body2">Add a device to see its wiring to the ESP32.</MudText>
+   }
+   else
+   {
+      <MudText Typo="Typo.body2" Class="mb-2">Configured GPIO connections are shown between the ESP32 and each device. Power and ground wiring is not inferred from the device configuration.</MudText>
+      <div style="overflow-x:auto;">
+         <div style="position:relative; height:@($"{DiagramHeight}px"); min-width:1200px;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 @DiagramHeight" preserveAspectRatio="none" role="img" aria-label="ESP32 connected device wiring diagram" style="position:absolute; inset:0 auto 0 0; width:1200px; height:100%; pointer-events:none; z-index:2;">
+               @foreach (var group in WireGroups)
+               {
+                  var source = group.Wires[0];
+                  int junctionY = group.JunctionY;
+                  <path d="@GetSharedTrunkPath(group)" fill="none" stroke="@group.Color" stroke-width="4" opacity="@(group.Wires.Any(wire => wire.Device.IsEnabled) ? "0.9" : "0.35")" />
+                  <circle cx="@source.StartX" cy="@source.StartY" r="7" fill="#d4af37" stroke="@group.Color" stroke-width="3" />
+                  @if (group.Wires.Count > 1)
+                  {
+                     <path d="M 500 @group.MinEndY V @group.MaxEndY" fill="none" stroke="@group.Color" stroke-width="4" opacity="@(group.Wires.Any(wire => wire.Device.IsEnabled) ? "0.9" : "0.35")" />
+                     <circle cx="500" cy="@junctionY" r="6" fill="@group.Color" stroke="white" stroke-width="2" />
+                  }
+                  @foreach (var wire in group.Wires)
+                  {
+                     <path d="M 500 @wire.EndY H 650" fill="none" stroke="@group.Color" stroke-width="3" opacity="@(wire.Device.IsEnabled ? "0.9" : "0.35")" />
+                     <circle cx="650" cy="@wire.EndY" r="4" fill="@group.Color" />
+                     <g><text x="638" y="@(wire.EndY - 5)" text-anchor="end" fill="currentColor" font-family="sans-serif" font-size="12">GPIO @wire.Pin.MicrocontrollerGpoPin · @wire.Pin.PinName</text></g>
+                  }
+               }
+            </svg>
+
+            <div style="position:absolute; left:20px; top:@($"{BoardTop}px"); z-index:1;">
+               <Esp32 Width="240" Label="ESP32" />
+            </div>
+
+            @for (int index = 0; index < Devices.Count; index++)
+            {
+               var device = Devices[index];
+               <section @key="device" aria-label="@GetDeviceLabel(device)" style="position:absolute; left:680px; top:@($"{index * RowHeight + 8}px"); width:500px; min-height:@($"{RowHeight - 16}px"); box-sizing:border-box; padding:10px 12px; border:1px solid var(--mud-palette-lines-default); border-radius:6px; background:var(--mud-palette-surface); z-index:1; opacity:@(device.IsEnabled ? "1" : "0.65");">
+                  <MudText Typo="Typo.subtitle2">@GetDeviceLabel(device)</MudText>
+                  <div style="display:flex; align-items:center; justify-content:center; min-height:@($"{RowHeight - 56}px");">
+                     @switch (device.DeviceType)
+                     {
+                        case "TM1637_4":
+                           <TM1637_4Display Value="1234" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           break;
+                        case "TM1637_6":
+                           <TM1637_6Display Value="123456" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           break;
+                        case "LCD160x":
+                           @if (GetLcdRows(device) >= 4 && GetLcdColumns(device) >= 20)
+                           {
+                              <Lcd2004Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           else if (GetLcdRows(device) >= 4)
+                           {
+                              <Lcd1604Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           else
+                           {
+                              <Lcd1602Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
+                           }
+                           break;
+                        case "Button":
+                           <ToggleButton Topic="@GetButtonTopic(device)" Message="0" Label="@GetDeviceLabel(device)" Disabled="true" />
+                           break;
+                        case "Switch":
+                           <SwitchButton Label="@GetDeviceLabel(device)" Disabled="true" />
+                           break;
+                        case "Buzzer":
+                           <Buzzer Label="@GetDeviceLabel(device)" />
+                           break;
+                        default:
+                           <div style="text-align:center;">
+                              <MudText Typo="Typo.subtitle1">@device.DeviceType</MudText>
+                              <MudText Typo="Typo.body2">@GetPinSummary(device)</MudText>
+                           </div>
+                           break;
+                     }
+                  </div>
+               </section>
+            }
+         </div>
+      </div>
+   }
+</MudPaper>

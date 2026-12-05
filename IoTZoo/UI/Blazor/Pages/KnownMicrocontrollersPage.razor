@@ -95,7 +95,7 @@
       <MudTd DataLabel="Online">@(context.Online == null ? "unkown" : context.Online)</MudTd>
       <MudTd DataLabel="BootDateTime">@(context.BootDateTime == null ? "never" : context.BootDateTime)</MudTd>
       <MudTd DataLabel="">
-         <div style="width: 290px;">
+         <div style="width: 330px;">
             <MudTooltip Color="Color.Tertiary">
                <ChildContent>
                   <MudFab @onclick="@(() => EditMicrocontrollerAsync(@context))"
@@ -121,6 +121,20 @@
                </ChildContent>
                <TooltipContent>
                   <MudText Typo="Typo.h6">Delete</MudText>
+               </TooltipContent>
+            </MudTooltip>
+            <MudTooltip Color="Color.Tertiary">
+               <ChildContent>
+                  <MudFab @onclick="@(() => OpenOtaUpdateDialogAsync(@context))"
+                          Disabled="@(context.Online != true || string.IsNullOrWhiteSpace(context.IpAddress) || context.FirmwareVersion == "virtual")"
+                          Style="Margin: 1px;"
+                          Color="Color.Secondary"
+                          StartIcon="@Icons.Material.Filled.CloudUpload"
+                          Size="Size.Small"
+                          IconSize="Size.Small" />
+               </ChildContent>
+               <TooltipContent>
+                  <MudText Typo="Typo.h6">Update Firmware via OTA</MudText>
                </TooltipContent>
             </MudTooltip>
             <MudTooltip Color="Color.Tertiary">
