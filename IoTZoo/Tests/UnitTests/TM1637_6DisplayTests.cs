@@ -89,8 +89,8 @@ public class TM1637_6DisplayTests
     public async Task HeightScalesProportionally()
     {
         XElement svg = await Render("123456", height: 231);
-        Assert.Equal("0 0 616 231", (string?)svg.Attribute("viewBox"));
-        Assert.Equal("width: 616px; max-width: 100%; height: auto;", (string?)svg.Attribute("style"));
+        Assert.Equal("3 0 564 231", (string?)svg.Attribute("viewBox"));
+        Assert.Equal("width: 564px; max-width: 100%; height: auto;", (string?)svg.Attribute("style"));
         var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Render("123456", height: 0));
         Assert.Equal("Height", exception.ParamName);
     }

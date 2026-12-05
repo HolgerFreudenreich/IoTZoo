@@ -133,6 +133,10 @@ public class NavMenuBase : ComponentBase, IDisposable
                         NavigationManager.NavigateTo("EXAMPLEPROJECTS05");
                         break;
 
+                    case "VIRTUAL ESP32 DEMO1":
+                        NavigationManager.NavigateTo("VirtualEsp32Demo1");
+                        break;
+
                     case "HOW DO RULES WORK":
                         NavigationManager.NavigateTo("HOWDORULESWORK");
                         break;
