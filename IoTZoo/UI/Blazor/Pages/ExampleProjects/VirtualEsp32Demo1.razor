@@ -1,0 +1,65 @@
+@page "/VirtualEsp32Demo1"
+@using IotZoo.Components
+@using IotZoo.Services
+@inherits IotZoo.Pages.PageBase
+
+<MudText Typo="Typo.h3">Virtual ESP32 Demo1</MudText>
+<MudText>A button on the first virtual ESP32 triggers a KY-006 buzzer on a second virtual ESP32 through an IoTZoo rule and MQTT. No physical hardware is required.</MudText>
+<MudAlert Severity="Severity.Info" Class="my-3">Configure an MQTT broker and namespace in Settings and connect IoTZoo before starting. Keep this page open and click Enable audio on the buzzer to hear it.</MudAlert>
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@settingUp" OnClick="SetUpAsync">Set up / start demo</MudButton>
+<MudText Typo="Typo.body2">This creates the project, two saved controllers and the rule below. Existing unrelated configurations are not overwritten. Press the button again to start the saved demo controllers if they were stopped.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">Live visualization</MudText>
+<MudText>Click the button on ESP32 1. The counter message triggers the rule, which sends the beep sequence to ESP32 2.</MudText>
+<MudGrid Class="mt-2">
+   <MudItem xs="12" md="6" Class="d-flex">
+      <MudPaper Class="pa-4 flex-grow-1" Outlined="true">
+         <MudText Typo="Typo.h6">ESP32 1: Button</MudText>
+         <MudText Typo="Typo.body2">@VirtualEsp32Demo1Setup.ButtonMac</MudText>
+         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:20px;">
+            <Esp32 Width="120" Height="240" Label="ESP32 1" />
+            @if (ButtonController is { } button && button.ButtonCounters.TryGetValue(0, out var counter))
+            {
+               <ToggleButton @key="button" Label="Button #0" Topic="@button.GetButtonCounterTopic(0)" Message="@counter.ToString(System.Globalization.CultureInfo.InvariantCulture)" Disabled="@(!button.IsRunning)" OnPress="@(() => PressAsync(button))" />
+            }
+            else
+            {
+               <MudText>Button simulator is stopped or not configured.</MudText>
+            }
+         </div>
+      </MudPaper>
+   </MudItem>
+   <MudItem xs="12" md="6" Class="d-flex">
+      <MudPaper Class="pa-4 flex-grow-1" Outlined="true">
+         <MudText Typo="Typo.h6">ESP32 2: Buzzer</MudText>
+         <MudText Typo="Typo.body2">@VirtualEsp32Demo1Setup.BuzzerMac</MudText>
+         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:20px;">
+            <Esp32 Width="120" Height="240" Label="ESP32 2" />
+            @if (BuzzerController is { } buzzer && buzzer.BuzzerIndexes.Contains(0))
+            {
+               <Buzzer @key="buzzer" Label="Buzzer #0" Simulator="buzzer" DeviceIndex="0" />
+               @if (!buzzer.IsRunning)
+               {
+                  <MudText Color="Color.Error">Buzzer simulator is disconnected from MQTT.</MudText>
+               }
+            }
+            else
+            {
+               <MudText>Buzzer simulator is stopped or not configured.</MudText>
+            }
+         </div>
+      </MudPaper>
+   </MudItem>
+</MudGrid>
+
+<MudText Typo="Typo.h5" Class="mt-5">Create virtual microcontrollers manually</MudText>
+<MudText>Alternatively, create a project under Projects, then open <MudLink Href="VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink>. Select the project and New virtual ESP32, and click Start virtual ESP32. Select New virtual ESP32 again and start the second controller. Note the two MAC addresses. Open <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, select the project, configure connected devices for the first controller and add Button. Configure the second controller and add Buzzer. Save each configuration; the simulator registers the topics automatically. Use the actual MAC addresses and device indexes when creating the rule. The visualization above is linked to the controllers created by the demo setup.</MudText>
+<MudText Typo="Typo.body2">Saved virtual controllers start when IoTZoo starts. Stop or restart them on the Virtual ESP32 Simulator page. MQTT must be connected for both controllers.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">Create the rule manually</MudText>
+<MudText>In <MudLink Href="Rules">Rules</MudLink>, select the demo project and click Add Rule. Enable the rule, select the source and target topics below, leave Expression/Condition empty, choose Always for Trigger Condition, and set Delay to 0. Paste the target payload and save. Use your own controller MAC addresses and indexes if you set up the controllers manually.</MudText>
+<MudText><b>Project:</b> @VirtualEsp32Demo1Setup.ProjectName</MudText>
+<MudText><b>Source Topic:</b> @VirtualEsp32Demo1Setup.SourceTopic</MudText>
+<MudText><b>Target Topic:</b> @VirtualEsp32Demo1Setup.TargetTopic</MudText>
+<MudText><b>Target Payload:</b> <code>@VirtualEsp32Demo1Setup.Payload</code></MudText>
+<MudText Typo="Typo.body2">The topic fields are relative to the selected namespace and project. FrequencyHz 0 is a 500 ms pause between the two tones.</MudText>

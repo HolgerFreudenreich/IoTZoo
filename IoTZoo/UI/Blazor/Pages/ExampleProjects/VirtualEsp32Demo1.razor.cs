@@ -1,0 +1,61 @@
+using IotZoo.Services;
+using Domain.Pocos;
+using Microsoft.AspNetCore.Components;
+using MudBlazor;
+
+namespace IotZoo.Pages.ExampleProjects;
+
+public partial class VirtualEsp32Demo1 : PageBase, IDisposable
+{
+    [Inject] private VirtualEsp32Demo1Setup Setup { get; set; } = null!;
+    [Inject] private VirtualEsp32Manager Manager { get; set; } = null!;
+
+    private bool settingUp;
+    private VirtualEsp32SimulatorService? ButtonController => Manager.Instances.FirstOrDefault(instance =>
+        instance.ProjectName == VirtualEsp32Demo1Setup.ProjectName && string.Equals(instance.MacAddress, VirtualEsp32Demo1Setup.ButtonMac, StringComparison.OrdinalIgnoreCase));
+    private VirtualEsp32SimulatorService? BuzzerController => Manager.Instances.FirstOrDefault(instance =>
+        instance.ProjectName == VirtualEsp32Demo1Setup.ProjectName && string.Equals(instance.MacAddress, VirtualEsp32Demo1Setup.BuzzerMac, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnInitialized()
+    {
+        DataTransferService.CurrentScreen = ScreenMode.VirtualEsp32Demo1;
+        Manager.StateChanged += OnStateChanged;
+        base.OnInitialized();
+    }
+
+    private async Task SetUpAsync()
+    {
+        settingUp = true;
+        try
+        {
+            await Setup.SetUpAsync();
+            Snackbar.Add("Virtual ESP32 Demo1 is ready. Enable buzzer audio and press the button.", Severity.Success);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not set up Virtual ESP32 Demo1.");
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+        finally
+        {
+            settingUp = false;
+        }
+    }
+
+    private async Task PressAsync(VirtualEsp32SimulatorService controller)
+    {
+        try
+        {
+            await controller.PressButtonAsync(0);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not press the demo button.");
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Manager.StateChanged -= OnStateChanged;
+}

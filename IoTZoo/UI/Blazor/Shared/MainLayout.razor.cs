@@ -143,6 +143,9 @@ namespace IotZoo.Shared
                 case ScreenMode.ExampleProject05:
                     Title = "Example Project 5: Cheapest diesel price on a I2C LCD display";
                     break;
+                case ScreenMode.VirtualEsp32Demo1:
+                    Title = "Virtual ESP32 Demo1";
+                    break;
                 case ScreenMode.InstructionsKnownTopics:
                     Title = "What is a Topic?";
                     break;
