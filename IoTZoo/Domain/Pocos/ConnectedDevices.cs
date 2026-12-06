@@ -256,7 +256,8 @@ public static class ConnectedDevices
                               },
             PropertyValues = new List<PropertyValue> { new PropertyValue { Name = "numberOfLedsPerColumn", Value = "8" },
                                                        new PropertyValue { Name = "numberOfLedsPerRow", Value = "8" },
-                                                       new PropertyValue { Name = "extensions", Value = "1" } }
+                                                       new PropertyValue { Name = "extensions", Value = "1" },
+                                                       new PropertyValue { Name = "rotateClockwise", Value = "0" } }
         };
     }
 

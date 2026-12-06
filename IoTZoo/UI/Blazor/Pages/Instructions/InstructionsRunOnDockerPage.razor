@@ -2,21 +2,22 @@
 
 @inherits InstructionsRunOnDockerPageBase
 <br />
-<MudText Typo="Typo.h5">Step 1 Install Docker on the Raspberry pi</MudText>
+<MudText Typo="Typo.h5">Step 1: Install Docker on the Raspberry Pi</MudText>
 <br />
-<MudText>Connect via ssh to the Raspberry pi. ssh &lt;username&gt;@@&lt;url_of_your_raspberrypi&gt;</MudText>
+<MudText>Connect to the Raspberry Pi over SSH, replacing the placeholders with your device's username and hostname or IP address.</MudText>
+<MudText>ssh &lt;username&gt;@@&lt;raspberrypi-hostname-or-ip&gt;</MudText>
 <br />
 <MudStack Row="true">
-   <MudText>curl -fsSL https://get.Docker.com -o get-Docker.sh; sudo sh get-Docker.sh;</MudText>
-   <MudFab @onclick="@(() => CopyToClipboard("curl -fsSL https://get.Docker.com -o get-Docker.sh;"))"
+   <MudText>curl -fsSL https://get.docker.com -o get-docker.sh</MudText>
+   <MudFab @onclick="@(() => CopyToClipboard("curl -fsSL https://get.docker.com -o get-docker.sh"))"
            Color="Color.Primary"
            StartIcon="@Icons.Material.Filled.ContentCopy"
            Size="Size.Small"
            IconSize="Size.Small" />
 </MudStack>
 <MudStack Row="true">
-   <MudText>sudo sh get-Docker.sh</MudText>
-   <MudFab @onclick="@(() => CopyToClipboard("sudo sh get-Docker.sh"))"
+   <MudText>sudo sh get-docker.sh</MudText>
+       <MudFab @onclick="@(() => CopyToClipboard("sudo sh get-docker.sh"))"
            Color="Color.Primary"
            StartIcon="@Icons.Material.Filled.ContentCopy"
            Size="Size.Small"
@@ -24,9 +25,12 @@
 </MudStack>
 <br />
 <br />
-<MudText Typo="Typo.h5">Step 2 Copy the source code to the Raspberry Pi</MudText>
+<MudText Typo="Typo.h5">Step 2: Copy the source code to the Raspberry Pi</MudText>
 <br />
-<MudText>If the iotzoo stack is already running, stop and delete it (the volume with the databases is kept).</MudText>
+<MudText>Copy the complete IoTZoo source tree to the Raspberry Pi and keep its folder structure intact, including the IoTZoo and Esp32Client folders. The compose build needs both folders.</MudText>
+<MudText>A convenient method is to use WinSCP.</MudText>
+<br />
+<MudText>If an IoTZoo stack is already running, stop it from the folder containing docker-compose.yml. This keeps the named database volume.</MudText>
 <MudStack Row="true">
    <MudText>docker compose down --rmi local</MudText>
    <MudFab @onclick="@(() => CopyToClipboard("docker compose down --rmi local"))"
@@ -37,22 +41,11 @@
 </MudStack>
 
 <br />
-<MudText>A convinient method is to do this with WinSCP.</MudText>
+<MudText Typo="Typo.h5">Step 3: Build and start the containers</MudText>
 <br />
+<MudText>Change to the folder containing docker-compose.yml. You do not need to switch to the root user; prefix commands with sudo if your account does not have permission to use Docker.</MudText>
 <br />
-<MudText Typo="Typo.h5">Step 3 Build and start the container</MudText>
-<br />
-<br />
-<MudStack Row="true">
-   <MudText>sudo su</MudText>
-   <MudFab @onclick="@(() => CopyToClipboard("sudo su"))"
-           Color="Color.Primary"
-           StartIcon="@Icons.Material.Filled.ContentCopy"
-           Size="Size.Small"
-           IconSize="Size.Small" />
-</MudStack>
-<br />
-<MudText>Switch to the folder where the docker-compose.yml file is located (folder /Server). Enter the following command in this folder:</MudText>
+<MudText>The image is built on the Raspberry Pi for its processor architecture. The first build can take several minutes.</MudText>
 <br />
 <MudStack Row="true">
    <MudText>docker compose up -d --build</MudText>
@@ -74,11 +67,14 @@
 <br />
 <br />
 <MudStack Row="true">
-   <MudText Typo="Typo.h5">Step 4 Test in Browser</MudText>
+   <MudText Typo="Typo.h5">Step 4: Open IoTZoo</MudText>
 </MudStack>
 <br />
-<MudText>http://&lt;url_of_your_raspberrypi&gt;:8085</MudText>
+<MudText>HTTP: http://&lt;raspberrypi-hostname-or-ip&gt;:8085</MudText>
+<MudText>HTTPS: https://raspberrypi.local:8443 (default hostname; set IOTZOO_HOST in the compose environment to use a different name).</MudText>
+<MudText>The HTTPS endpoint uses an internal certificate, so your browser may show a certificate warning until you trust it.</MudText>
 <br />
+<MudText>Ports exposed by the compose stack: 8085 (web/HTTP), 8443 (web/HTTPS), 1883 (MQTT), and 8267 (ESP flashing).</MudText>
 <br />
-<MudText>Note: The SQLite databases and virtual ESP32 definitions are stored in the Docker volume "iotzoo_databases". They are not lost when a newer version is copied to the Raspberry Pi and started again with "docker compose up -d --build". They are only deleted by "docker compose down -v" or "docker volume rm".</MudText>
-<MudText>The virtual ESP32 definitions are stored in a VirtualEsp32 directory beside the settings database. AppSettings:VirtualEsp32DataDirectory can override this location; ensure that any custom directory is included in backups and persisted volumes. Multiple virtual ESP32s can run at once, but they must be started again after the application restarts.</MudText>
+<MudText>The SQLite databases and logs are stored in the named Docker volume "iotzoo_databases". Rebuilding or restarting the stack preserves this data. Do not use "docker compose down -v" or remove the volume unless you intend to delete it.</MudText>
+<MudText>Virtual ESP32 definitions are stored in a VirtualEsp32 directory beside the settings database. AppSettings:VirtualEsp32DataDirectory can override this location; include any custom directory in backups and persistent storage. Virtual ESP32s must be started again after the application restarts.</MudText>

@@ -30,6 +30,12 @@ namespace IotZoo.Pages
 
         protected string Expression { get; set; } = string.Empty;
         protected string Payload { get; set; } = string.Empty;
+        protected string RgbPanelPayload { get; } = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            brightness = 255,
+            pixels = Enumerable.Range(0, 64).OrderBy(_ => Random.Shared.Next()).Take(16)
+                .Select(index => new { index, color = $"#{Random.Shared.Next(256):X2}{Random.Shared.Next(256):X2}{Random.Shared.Next(256):X2}" }).ToArray()
+        });
 
         protected string JsonText { get; set; } = """
             { "Microcontroller": { "MacAddress": "e4:65:b8:b0:45:b4", "IpAddress": "192.168.178.77", "ProjectName": "picea", "FirmwareVersion": "0.2.8", "BoardType": "esp32" },

@@ -74,6 +74,19 @@
                         case "Buzzer":
                            <Buzzer Label="@GetDeviceLabel(device)" />
                            break;
+                        case "PixelMatrix":
+                           @if (TryGetMatrixDimensions(device, out int rows, out int columns))
+                           {
+                              <div style="text-align:center;">
+                                 <RgbLedPanel Label="@GetDeviceLabel(device)" NumberOfLedsPerColumn="@rows" NumberOfLedsPerRow="@columns" FlipHorizontal="true" Width="@GetMatrixPreviewWidth(rows, columns)" />
+                                 <MudText Typo="Typo.caption">@($"{columns} × {rows} · wiring preview (LEDs off)")</MudText>
+                              </div>
+                           }
+                           else
+                           {
+                              <MudText Color="Color.Error">Invalid PixelMatrix dimensions. Use 1–128 LEDs per row and column.</MudText>
+                           }
+                           break;
                         default:
                            <div style="text-align:center;">
                               <MudText Typo="Typo.subtitle1">@device.DeviceType</MudText>
