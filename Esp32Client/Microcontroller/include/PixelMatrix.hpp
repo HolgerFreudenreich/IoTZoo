@@ -32,7 +32,7 @@ namespace IotZoo
     {
       public:
         PixelMatrix(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, int pin,
-                    uint numberOfLedsPerColumn, uint numberOfLedsPerRow, PixelMatrixExtensions extensions);
+                    uint numberOfLedsPerColumn, uint numberOfLedsPerRow, PixelMatrixExtensions extensions, uint rotateClockwise = 0);
 
         ~PixelMatrix() override;
 
@@ -57,10 +57,13 @@ namespace IotZoo
         }
 
       private:
+        uint32_t physicalPixelIndex(uint32_t index) const override;
+
         PixelMatrixExtensions      pixelMatrixExtensions     = PixelMatrixExtensions::None;
         AlarmZonesDeviceExtension* alarmZonesDeviceExtension = nullptr;
         uint                       numberOfLedsPerColumn     = 0;
         uint                       numberOfLedsPerRow        = 0;
+        uint                       rotateClockwise           = 0;
     };    
 }
 

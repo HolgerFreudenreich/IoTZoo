@@ -214,10 +214,7 @@ namespace IotZoo
                 Serial.println("setPixelColor colorHex: " + String(colorHex) + ", color: " + String(color) + ", startIndex: " + String(startIndex) +
                                ", brightness: " + brightness + ", length: " + String(length) + ", MillisUntilTurnOff: " + String(millisUntilTurnOff));
 
-                for (u_int16_t index = startIndex; index < startIndex + length; index++)
-                {
-                    setPixelColor(color, index, brightness, millisUntilTurnOff);
-                }
+                setPixelColor(color, startIndex, length, brightness, millisUntilTurnOff);
             }
             pixels->show();
         }
@@ -314,43 +311,41 @@ namespace IotZoo
     void WS2818::setPixelColorRgb(uint8_t r, uint8_t g, uint8_t b, uint16_t startIndex, uint16_t length, uint8_t brightness,
                                   uint64_t millisUntilTurnOff)
     {
-        for (uint16_t index = startIndex; index < startIndex + length; index++)
-        {
-            setPixelColor(pixels->Color(r, g, b), index, brightness, millisUntilTurnOff);
-        }
+        setPixelColor(pixels->Color(r, g, b), startIndex, length, brightness, millisUntilTurnOff);
     }
 
     void WS2818::setPixelColor(uint32_t color, uint16_t index, uint8_t brightness /* = 20*/, uint64_t millisUntilTurnOff /* = 0*/)
     {
         Serial.println("setPixelColor(color:" + String(color) + ", index: " + String(index) + ", brightness: " + String(brightness) +
                        ", millisUntilTurnOff: " + String(millisUntilTurnOff) + ")");
-        if (index > this->numberOfLeds)
+        if (index >= this->numberOfLeds)
         {
             Serial.println("index out of range");
             return;
         }
+        const uint32_t physicalIndex = physicalPixelIndex(index);
         if (brightness != 0 && pixels->getBrightness() != brightness)
         {
             pixels->setBrightness(brightness); // affects all pixels!!!
         }
 
-        pixels->setPixelColor(index, color);
+        pixels->setPixelColor(physicalIndex, color);
 
         if (millisUntilTurnOff > 0)
         {
-            pixelProperties[index].MillisUntilTurnOff = millisUntilTurnOff + millis();
+            pixelProperties[physicalIndex].MillisUntilTurnOff = millisUntilTurnOff + millis();
         }
         else
         {
-            pixelProperties[index].MillisUntilTurnOff = 0;
+            pixelProperties[physicalIndex].MillisUntilTurnOff = 0;
         }
     }
 
     void WS2818::setPixelColor(uint32_t color, uint16_t startIndex, uint16_t length, uint8_t brightness, uint64_t millisUntilTurnOff)
     {
-        for (uint16_t index = startIndex; index < startIndex + length; index++)
+        for (uint32_t index = startIndex; index < static_cast<uint32_t>(startIndex) + length && index < numberOfLeds && index <= UINT16_MAX; index++)
         {
-            setPixelColor(color, index, brightness, millisUntilTurnOff);
+            setPixelColor(color, static_cast<uint16_t>(index), brightness, millisUntilTurnOff);
         }
     }
 

@@ -10,6 +10,7 @@
 // (c) 2025 - 2026 Holger Freudenreich under the MIT license
 // --------------------------------------------------------------------------------------------------------------------
 
+using System.Globalization;
 using Domain.Pocos;
 using Microsoft.AspNetCore.Components;
 
@@ -130,6 +131,26 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
         int.TryParse(device.PropertyValues?.FirstOrDefault(property => property.Name == name)?.Value, out int value)
             ? value
             : fallback;
+
+    private static bool TryGetMatrixDimensions(ConnectedDevice device, out int rows, out int columns)
+    {
+        bool TryReadDimension(string name, out int value)
+        {
+            var property = device.PropertyValues?.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (property is null)
+            {
+                value = 8;
+                return true;
+            }
+            return int.TryParse(property.Value, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value is >= 1 and <= 128;
+        }
+        bool validRows = TryReadDimension("numberOfLedsPerColumn", out rows);
+        bool validColumns = TryReadDimension("numberOfLedsPerRow", out columns);
+        return validRows && validColumns;
+    }
+
+    private static int GetMatrixPreviewWidth(int rows, int columns) =>
+        Math.Max(1, Math.Min(240, (RowHeight - 80) * (40 + columns * 36) / (40 + rows * 36)));
 
     private static string GetPinSummary(ConnectedDevice device) =>
         device.Pins is { Count: > 0 }

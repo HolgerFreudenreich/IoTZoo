@@ -13,18 +13,25 @@
 #include "PixelMatrix.hpp"
 
 #include "./DeviceExtensions/AlarmZonesDeviceExtension.hpp"
+#include "PixelMatrixRotation.hpp"
+#include <stdexcept>
 
 #ifdef USE_WS2818_PIXEL_MATRIX
 
 namespace IotZoo
 {
     PixelMatrix::PixelMatrix(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, int pin,
-                             uint numberOfLedsPerColumn, uint numberOfLedsPerRow, PixelMatrixExtensions extensions)
+                             uint numberOfLedsPerColumn, uint numberOfLedsPerRow, PixelMatrixExtensions extensions, uint rotateClockwise)
         : WS2818(deviceIndex, settings, mqttClient, baseTopic, pin, numberOfLedsPerColumn * numberOfLedsPerRow)
     {
+        if (rotateClockwise != 0 && rotateClockwise != 90 && rotateClockwise != 180 && rotateClockwise != 270)
+        {
+            throw std::invalid_argument("PixelMatrix rotateClockwise must be 0, 90, 180 or 270");
+        }
         Serial.println("Constructor PixelMatrix");
         this->numberOfLedsPerColumn = numberOfLedsPerColumn;
         this->numberOfLedsPerRow    = numberOfLedsPerRow;
+        this->rotateClockwise       = rotateClockwise;
         deviceName                  = "pixel_matrix";
         pixelMatrixExtensions       = extensions;
         if (pixelMatrixExtensions == PixelMatrixExtensions::AlarmZones)
@@ -32,9 +39,14 @@ namespace IotZoo
             alarmZonesDeviceExtension = new AlarmZonesDeviceExtension(this);
         }
     }
-
+    
     PixelMatrix::~PixelMatrix()
     {
+    }
+
+    uint32_t PixelMatrix::physicalPixelIndex(uint32_t index) const
+    {
+        return rotatePixelMatrixIndex(index, numberOfLedsPerColumn, numberOfLedsPerRow, rotateClockwise);
     }
 
     // @brief The MQTT connection is established. Now subscribe to the topics. An existing MQTT connection is a prerequisite
@@ -43,7 +55,7 @@ namespace IotZoo
     /// @param baseTopic
     void PixelMatrix::onMqttConnectionEstablished()
     {
-        Serial.println("PixelMatrix::onMqttConnectionEstablished");
+        debug("PixelMatrix::onMqttConnectionEstablished");
 
         WS2818::onMqttConnectionEstablished();
 

@@ -415,12 +415,14 @@ public class VirtualEsp32SimulatorTests
             var aliveMessage = JsonSerializer.Deserialize<AliveMessage>(alive.ConvertPayloadToString())!;
             Assert.Equal(macAddress, aliveMessage.Microcontroller.MacAddress);
             Assert.NotNull(aliveMessage.SupportedDevices);
-            Assert.Equal(5, aliveMessage.SupportedDevices.Count);
+            Assert.Equal(7, aliveMessage.SupportedDevices.Count);
+            Assert.True(aliveMessage.SupportedDevices["WS2818_PIXEL_MATRIX"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_4"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_6"]);
             Assert.True(aliveMessage.SupportedDevices["BUTTON"]);
             Assert.True(aliveMessage.SupportedDevices["SWITCH"]);
             Assert.True(aliveMessage.SupportedDevices["BUZZER"]);
+            Assert.True(aliveMessage.SupportedDevices["WS2818"]);
             var restartedDisplay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             restarted.StateChanged += () =>
             {

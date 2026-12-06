@@ -95,8 +95,8 @@
       <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.Expression!)">Expression</MudTableSortLabel></MudTh>
 @*       <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.ExpressionEvaluationProtocol!)">Expression Evaluation Protocol</MudTableSortLabel></MudTh> *@
       <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.ExpressionEvaluationResult)">ExpressionEvaluationResult</MudTableSortLabel></MudTh>
-      <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.TargetTopic!)">Full Qualified Target Topic</MudTableSortLabel></MudTh>
-      <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.TargetPayload!)">Target Payload</MudTableSortLabel></MudTh>
+      <MudTh Style="width: 300px; min-width: 300px;"><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.TargetTopic!)">Full Qualified Target Topic</MudTableSortLabel></MudTh>
+      <MudTh Style="width: 300px; min-width: 300px;"><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.TargetPayload!)">Target Payload</MudTableSortLabel></MudTh>
       <MudTh><MudTableSortLabel SortBy="new Func<Rule, object>(x => x.Priority)">Priority</MudTableSortLabel></MudTh>
       <MudTh>Triggers on</MudTh>
       <MudTh>Delay [ms]</MudTh>
@@ -181,8 +181,8 @@
       <MudTd DataLabel="Expression">@context.Expression</MudTd>
 @*       <MudTd DataLabel="Expression">@context.ExpressionEvaluationProtocol</MudTd> *@
       <MudTd DataLabel="ExpressionEvaluationResult">@context.ExpressionEvaluationResult</MudTd>
-      <MudTd DataLabel="TargetTopicFullQualified">@context.TargetTopicFullQualified</MudTd>
-      <MudTd DataLabel="Target Payload"><JsonTreeView Json="@context.TargetPayload" ShowNonJsonAsText="true" ShowNumbersAsText="true" ExpandLevels="1" /></MudTd>
+      <MudTd DataLabel="TargetTopicFullQualified" Style="width: 300px; min-width: 300px;">@context.TargetTopicFullQualified</MudTd>
+      <MudTd DataLabel="Target Payload" Style="width: 300px; min-width: 300px;"><JsonTreeView Json="@context.TargetPayload" ShowNonJsonAsText="true" ShowNumbersAsText="true" ExpandLevels="1" /></MudTd>
       <MudTd DataLabel="Priority">@context.Priority</MudTd>
       <MudTd DataLabel="TriggerCondition">@context.TriggerCondition</MudTd>
       <MudTd DataLabel="Delay [ms]">@context.DelayMs</MudTd>

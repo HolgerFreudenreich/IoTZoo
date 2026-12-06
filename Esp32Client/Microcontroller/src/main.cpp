@@ -163,7 +163,7 @@ enum class DayMode
 // --------------------------------------------------------------------------------------------------------------------
 // Global variables
 // --------------------------------------------------------------------------------------------------------------------
-String firmwareVersion = "0.3.2";
+String firmwareVersion = "0.3.3";
 
 bool          doRestart         = false;
 unsigned long aliveCounter      = 0;
@@ -1499,6 +1499,7 @@ void instantiateConfiguredDevice(JsonVariant value)
         uint numberOfLedsPerColumn = 8;
         uint numberOfLedsPerRow    = 8;
         uint extensions            = 0;
+        uint rotateClockwise       = 0;
 
         for (JsonVariant property : arrProperties)
         {
@@ -1516,13 +1517,22 @@ void instantiateConfiguredDevice(JsonVariant value)
             {
                 extensions = std::stoi(propertyValue.c_str());
             }
+            else if (propertyName == "rotateClockwise")
+            {
+                if (propertyValue != "0" && propertyValue != "90" && propertyValue != "180" && propertyValue != "270")
+                {
+                    publishError("PixelMatrix rotateClockwise must be 0, 90, 180 or 270; got '" + propertyValue + "'");
+                    return;
+                }
+                rotateClockwise = std::stoi(propertyValue.c_str());
+            }
             extensions = 1;
         }
         ws2812 = new PixelMatrix(deviceIndex, settings, mqttClient, getBaseTopic(), dioPin, numberOfLedsPerColumn, numberOfLedsPerRow,
-                                 (PixelMatrixExtensions)extensions);
+                                 (PixelMatrixExtensions)extensions, rotateClockwise);
         debug("Neo pixel matrix configuration loaded! DIO Pin is " + String(dioPin) +
               ", numberOfLedsPerColumn: " + String(numberOfLedsPerColumn) + ", numberOfLedsPerRow: " + String(numberOfLedsPerRow) +
-              ", Extensions: " + String(extensions));
+              ", Extensions: " + String(extensions) + ", rotateClockwise: " + String(rotateClockwise));
     }
 #endif // USE_WS2818_PIXEL_MATRIX
 #endif // USE_WS2818

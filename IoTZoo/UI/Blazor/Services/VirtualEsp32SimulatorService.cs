@@ -38,6 +38,9 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private IReadOnlyDictionary<int, ushort> buttonCounters = new Dictionary<int, ushort>();
     private readonly object switchSync = new();
     private IReadOnlyDictionary<int, bool> switchStates = new Dictionary<int, bool>();
+    private readonly object neoSync = new();
+    private IReadOnlyDictionary<(bool IsMatrix, int Index), VirtualNeoPixel> neoPixels = new Dictionary<(bool, int), VirtualNeoPixel>();
+    private sealed record NeoConfiguration(int Index, int Rows, int Columns, int Count, bool IsMatrix, bool AlarmZonesEnabled, int RotateClockwise);
     private Stopwatch uptime = new();
     private IMqttClient? mqttClient;
     private CancellationTokenSource? heartbeatCancellation;
@@ -86,6 +89,19 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public string GetSwitchOffTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOff(baseTopic, deviceIndex);
 
     public string GetBuzzerBeepTopic(int deviceIndex) => VirtualEsp32Topics.BuzzerBeep(baseTopic, deviceIndex);
+
+    public string GetNeoSetPixelColorTopic(int deviceIndex) => VirtualEsp32Topics.NeoSetPixelColor(baseTopic, deviceIndex);
+
+    public string GetPixelColorTopic(VirtualNeoPixel panel) => panel.IsMatrix
+        ? VirtualEsp32Topics.MatrixSetPixelColor(baseTopic, panel.DeviceIndex)
+        : GetNeoSetPixelColorTopic(panel.DeviceIndex);
+
+    public string GetMatrixAlarmTopic(int deviceIndex) => VirtualEsp32Topics.MatrixAlarm(baseTopic, deviceIndex);
+
+    public IReadOnlyList<VirtualNeoPixel> NeoPixels
+    {
+        get { lock (neoSync) return neoPixels.Values.OrderBy(pixel => pixel.DeviceIndex).ThenBy(pixel => pixel.IsMatrix).ToArray(); }
+    }
 
     public IReadOnlyList<int> BuzzerIndexes => connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
             string.Equals(device.DeviceType, "BUZZER", StringComparison.OrdinalIgnoreCase))
@@ -161,6 +177,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         {
             throw new InvalidOperationException("The virtual ESP32 belongs to a different project.");
         }
+        var neoConfiguration = GetNeoConfiguration(definition.Devices);
         await store.SaveAsync(definition);
         microcontroller = new KnownMicrocontroller
         {
@@ -176,6 +193,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         ResetDisplayValues();
         ResetButtonCounters();
         ResetSwitchStates();
+        ResetNeoPixels(neoConfiguration);
         uptime = Stopwatch.StartNew();
         RegistrationError = null;
 
@@ -268,6 +286,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             Display6Values = new Dictionary<int, string>();
             lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
             lock (switchSync) switchStates = new Dictionary<int, bool>();
+            ResetNeoPixels(Array.Empty<NeoConfiguration>());
             uptime.Stop();
             RegistrationError = null;
             StateChanged?.Invoke();
@@ -301,6 +320,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             {
                 var devices = JsonSerializer.Deserialize<List<ConnectedDevice>>(payload)
                     ?? throw new JsonException("Device configuration must be a JSON array.");
+                var neoConfiguration = GetNeoConfiguration(devices);
                 await store.SaveAsync(new VirtualEsp32Definition
                 {
                     MacAddress = MacAddress,
@@ -311,6 +331,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 ResetDisplayValues();
                 ResetButtonCounters();
                 ResetSwitchStates();
+                ResetNeoPixels(neoConfiguration);
                 await RegisterTopicsAsync();
                 RegistrationError = null;
             }
@@ -323,9 +344,96 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true))
+            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateNeoPixel(topic, payload))
                 HandleBuzzerBeep(topic, payload);
         }
+    }
+
+    private static List<NeoConfiguration> GetNeoConfiguration(IEnumerable<ConnectedDevice> devices)
+    {
+        var result = new List<NeoConfiguration>();
+        var keys = new HashSet<(bool IsMatrix, int Index)>();
+        foreach (var device in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     (string.Equals(device.DeviceType, "NEO", StringComparison.OrdinalIgnoreCase) ||
+                      string.Equals(device.DeviceType, "PixelMatrix", StringComparison.OrdinalIgnoreCase))))
+        {
+            int index = device.DeviceIndex!.Value;
+            bool matrix = string.Equals(device.DeviceType, "PixelMatrix", StringComparison.OrdinalIgnoreCase);
+            if (!keys.Add((matrix, index))) throw new ArgumentException($"{device.DeviceType} index {index} is configured more than once.");
+            int ReadProperty(string name, int fallback, int min, int max)
+            {
+                var property = device.PropertyValues?.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (property is null) return fallback;
+                if (!int.TryParse(property.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value < min || value > max)
+                    throw new ArgumentException($"{device.DeviceType} {index}: {name} must be between {min} and {max}.");
+                return value;
+            }
+            if (matrix)
+            {
+                int rows = ReadProperty("numberOfLedsPerColumn", 8, 1, 128);
+                int columns = ReadProperty("numberOfLedsPerRow", 8, 1, 128);
+                if (rows * columns > 1024) throw new ArgumentException($"PixelMatrix {index}: total number of LEDs must not exceed 1024.");
+                bool alarm = ReadProperty("extensions", 0, 0, 1) == 1;
+                var rotationProperty = device.PropertyValues?.FirstOrDefault(item => string.Equals(item.Name, "rotateClockwise", StringComparison.OrdinalIgnoreCase));
+                int rotation = rotationProperty is null ? 0 : rotationProperty.Value switch
+                {
+                    "0" => 0,
+                    "90" => 90,
+                    "180" => 180,
+                    "270" => 270,
+                    _ => throw new ArgumentException($"PixelMatrix {index}: rotateClockwise must be 0, 90, 180 or 270.")
+                };
+                result.Add(new NeoConfiguration(index, rows, columns, rows * columns, true, alarm, rotation));
+            }
+            else
+            {
+                int count = ReadProperty("numberOfLeds", 256, 1, 1024);
+                result.Add(new NeoConfiguration(index, 0, 0, count, false, false, 0));
+            }
+        }
+        return result;
+    }
+
+    private void ResetNeoPixels(IReadOnlyList<NeoConfiguration> configuration)
+    {
+        lock (neoSync)
+        {
+            foreach (var pixel in neoPixels.Values)
+            {
+                pixel.StateChanged -= NotifyNeoChanged;
+                pixel.Dispose();
+            }
+            var panels = configuration.ToDictionary(item => (item.IsMatrix, item.Index), item => item.IsMatrix
+                ? new VirtualNeoPixel(item.Index, item.Rows, item.Columns, item.AlarmZonesEnabled, item.RotateClockwise)
+                : new VirtualNeoPixel(item.Index, item.Count));
+            foreach (var pixel in panels.Values) pixel.StateChanged += NotifyNeoChanged;
+            neoPixels = panels;
+        }
+    }
+
+    private void NotifyNeoChanged() => StateChanged?.Invoke();
+
+    private bool UpdateNeoPixel(string topic, string payload)
+    {
+        VirtualNeoPixel? pixel;
+        bool alarm;
+        lock (neoSync)
+        {
+            pixel = neoPixels.Values.FirstOrDefault(item => string.Equals(topic, GetPixelColorTopic(item), StringComparison.Ordinal) ||
+                (item.IsMatrix && item.AlarmZonesEnabled && string.Equals(topic, GetMatrixAlarmTopic(item.DeviceIndex), StringComparison.Ordinal)));
+            alarm = pixel is not null && pixel.IsMatrix && pixel.AlarmZonesEnabled && string.Equals(topic, GetMatrixAlarmTopic(pixel.DeviceIndex), StringComparison.Ordinal);
+        }
+        if (pixel is null) return false;
+        try
+        {
+            if (alarm) VirtualPixelMatrixAlarm.Apply(pixel, payload);
+            else pixel.Apply(payload);
+        }
+        catch (Exception exception) when (exception is ArgumentException or JsonException)
+        {
+            logger.LogWarning(exception, "Invalid NEO payload received by virtual ESP32 {MacAddress} on {Topic}.", MacAddress, topic);
+        }
+        return true;
     }
 
     private void HandleBuzzerBeep(string topic, string payload)
@@ -508,7 +616,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

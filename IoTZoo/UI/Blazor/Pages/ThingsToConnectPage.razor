@@ -296,13 +296,17 @@
 <br />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
-                     Topic="/neo/<display index>/setPixelColor">
+                     Topic="/neo/<display index>/setPixelColor"
+                     ExamplePayload="{&quot;brightness&quot;:255,&quot;color&quot;:&quot;#FF0000&quot;,&quot;pixels&quot;:[{&quot;index&quot;:0,&quot;length&quot;:3},{&quot;index&quot;:8,&quot;r&quot;:0,&quot;g&quot;:255,&quot;b&quot;:0,&quot;millisUntilTurnOff&quot;:2000}]}">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/neo/<display index>/setPixelsByPreset"
                      ExamplePayload="Smiley">
 </KnownTopicComponent>
 <MudText>"brightness": 0 clears the entire display.</MudText>
+<MudText>The RgbLedPanel component and virtual NEO also accept a single range without a pixels array, for example: {"{\"color\":\"1106052\",\"index\":0,\"length\":10,\"brightness\":10}"}. Color can be #RRGGBB, an unprefixed six-digit hexadecimal string, or a packed decimal RGB number or decimal string (except six-digit strings, which remain hexadecimal). Use a JSON number to disambiguate a six-digit decimal value. This single-range format is a virtual panel extension; the firmware requires a pixels array.</MudText>
+<MudText>The RgbLedPanel component accepts this JSON via Payload or subscribes to a fully qualified setPixelColor Topic. It renders rows in alternating directions; NumberOfLedsPerRow and NumberOfLedsPerColumn determine the panel size. Each pixel entry can specify an index and length; RGB or hex colors, brightness and timed turn-off may be set globally or per entry. A zero brightness turns off the specified pixels in the component. The visual glow uses an exposure adjustment to make dim LEDs visible; it does not change the stored pixel colors.</MudText>
+<MudText>A configured PixelMatrix uses /pixel_matrix/&lt;index&gt;/setPixelColor with the same payload. For a virtual matrix, set numberOfLedsPerColumn and numberOfLedsPerRow to 1–128, with at most 1024 LEDs total. Set extensions to 1 to enable /pixel_matrix/&lt;index&gt;/alarm, or 0 to disable it; alarm zones are predefined for 8×8 and 16×16 matrices, while "all" works for any size. The rotateClockwise device property rotates the pixel pattern clockwise by 0, 90, 180 or 270 degrees on both physical and virtual matrices. Existing configurations default to 0. Rows and columns describe the physical matrix; for 90 and 270 degrees the logical pattern has swapped dimensions. Presets are not supported by the virtual simulator.</MudText>
 <br />
 <br />
 <MudText Typo="Typo.h6">MAX7219 dot matrix display</MudText>

@@ -24,11 +24,16 @@ public class PinEditorBase : EditorBase
 
     public ConnectedDevice ConnectedDevice { get; set; } = null!;
     public bool IsEditorOpen { get; private set; }
+    protected bool IsPixelMatrix => string.Equals(ConnectedDevice.DeviceType, "PixelMatrix", StringComparison.OrdinalIgnoreCase);
+    protected string RotationValue { get; set; } = "0";
+    protected PropertyValue? RotationProperty => ConnectedDevice.PropertyValues?.FirstOrDefault(property => string.Equals(property.Name, "rotateClockwise", StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
         DialogTitle = "Edit Device Properties " + ConnectedDevice.DeviceType;
         IsNewRecord = false;
+        if (IsPixelMatrix && RotationProperty is not null)
+            RotationValue = RotationProperty.Value ?? string.Empty;
 
         HashCode = GetHashCodeBase64(ConnectedDevice);
         await base.OnInitializedAsync();
@@ -36,6 +41,13 @@ public class PinEditorBase : EditorBase
 
     protected override async Task Cancel()
     {
+        if (IsPixelMatrix && RotationValue != (RotationProperty?.Value ?? "0") && GetHashCodeBase64(ConnectedDevice) == HashCode)
+        {
+            bool? result = await DialogService.ShowMessageBoxAsync("Warning!", "There are unsaved changes! Do you want to cancel without saving?", yesText: "Yes", cancelText: "No");
+            if (!result.HasValue) return;
+            MudDialog.Cancel();
+            return;
+        }
         await base.Cancel(ConnectedDevice);
     }
 
@@ -43,15 +55,30 @@ public class PinEditorBase : EditorBase
     protected override async Task Save()
 #pragma warning restore CS1998 // Async method lacks 'await' operators and will run synchronously
     {
+        if (IsPixelMatrix && RotationValue is not ("0" or "90" or "180" or "270"))
+        {
+            Snackbar.Add("rotateClockwise must be 0, 90, 180 or 270.", Severity.Error);
+            return;
+        }
         try
         {
             Snackbar.Clear();
             TrimTextFields(ConnectedDevice);
+            if (IsPixelMatrix)
+            {
+                ConnectedDevice.PropertyValues ??= new List<PropertyValue>();
+                var property = RotationProperty;
+                if (property is null)
+                    ConnectedDevice.PropertyValues.Add(new PropertyValue("rotateClockwise", RotationValue));
+                else
+                    property.Value = RotationValue;
+            }
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, $"{MethodBase.GetCurrentMethod()} failed!");
             Snackbar.Add("Unable to save!", Severity.Error);
+            return;
         }
         MudDialog.Close(DialogResult.Ok(ConnectedDevice));
     }

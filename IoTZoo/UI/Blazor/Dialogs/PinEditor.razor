@@ -53,18 +53,30 @@
                      {
                         foreach (var propertyValue in ConnectedDevice.PropertyValues)
                         {
-                           <MudTextField @bind-Value="@propertyValue.Value"
-                                         MaxLength="500"
-                                         Required="true"
-                                         Immediate="true"
-                                         Adornment="Adornment.Start"
-                                         AdornmentIcon="@Icons.Material.Filled.Key"
-                                         Disabled="@propertyValue.IsReadOnly"
-                                         Label="@propertyValue.Name"
-                                         Variant="Variant.Text"
-                                         Margin="Margin.Normal">
-                           </MudTextField>
+                           if (!IsPixelMatrix || !string.Equals(propertyValue.Name, "rotateClockwise", StringComparison.OrdinalIgnoreCase))
+                           {
+                              <MudTextField @bind-Value="@propertyValue.Value"
+                                            MaxLength="500"
+                                            Required="true"
+                                            Immediate="true"
+                                            Adornment="Adornment.Start"
+                                            AdornmentIcon="@Icons.Material.Filled.Key"
+                                            Disabled="@propertyValue.IsReadOnly"
+                                            Label="@propertyValue.Name"
+                                            Variant="Variant.Text"
+                                            Margin="Margin.Normal">
+                              </MudTextField>
+                           }
                         }
+                     }
+                     if (IsPixelMatrix)
+                     {
+                        <MudSelect T="string" @bind-Value="RotationValue" Label="rotateClockwise" Required="true" Disabled="@(RotationProperty?.IsReadOnly == true)" Variant="Variant.Text" Margin="Margin.Normal">
+                           <MudSelectItem Value="@("0")">0</MudSelectItem>
+                           <MudSelectItem Value="@("90")">90</MudSelectItem>
+                           <MudSelectItem Value="@("180")">180</MudSelectItem>
+                           <MudSelectItem Value="@("270")">270</MudSelectItem>
+                        </MudSelect>
                      }
                      <br />
                      <MudText>MQTT DataLinks (direct on the microcontroller without external MQTT Broker and RulesEngine in between)</MudText>

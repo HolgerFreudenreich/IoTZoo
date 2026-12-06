@@ -36,6 +36,8 @@ namespace IotZoo
         uint                  numberOfLeds;
         vector<PixelProperty> pixelProperties;
 
+        virtual uint32_t physicalPixelIndex(uint32_t index) const { return index; }
+
       public:
         WS2818(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, uint pin, uint numberOfLeds);
 
