@@ -31,22 +31,27 @@ public class MailSenderContentTests
             NullLogger<MailSenderService>.Instance);
     }
 
-    [Fact]
-    public async Task ResolvesExamplePayloadAndKeepsJsonCharactersIntact()
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task ResolvesExamplePayloadAndKeepsJsonCharactersIntact(string newline)
     {
         const string payload = """
             {"email":{"sender":{"address":"camera@example.com"},"recipients":{"to":[{"address":"holger@example.com"}]},"content":{"subject":"Wettervorhersage","format":"text","text":"Read('iotzoo/picea/weather_forecast')"}}}
             """;
+        string expectedContent = $"Regen: \"stark\"{newline}22 °C \\ Nord";
         var email = JsonSerializer.Deserialize<MailSenderRequest>(payload, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Email!;
         var topics = new Mock<IKnownTopicsCrudService>();
         topics.Setup(x => x.GetKnownTopicByTopicName("picea", "weather_forecast"))
-            .ReturnsAsync(new KnownTopic { LastPayload = "Regen: \"stark\"\n22 °C \\ Nord" });
+            .ReturnsAsync(new KnownTopic { LastPayload = expectedContent });
         await CreateSender(topics).ResolveContentAsync(email.Content!);
 
+        Assert.NotNull(email.Content);
+        Assert.Equal(expectedContent, email.Content.Text);
         var message = MailSenderService.CreateMessage(email, new MailSenderConfig());
         Assert.Equal("Wettervorhersage", message.Subject);
-        Assert.NotNull(email.Content);
-        Assert.Equal(email.Content.Text, message.TextBody);
+        Assert.NotNull(message.TextBody);
+        Assert.Equal("Regen: \"stark\"\n22 °C \\ Nord", message.TextBody.Replace("\r\n", "\n"));
         topics.Verify(x => x.GetKnownTopicByTopicName("picea", "weather_forecast"), Times.Once);
     }
 
