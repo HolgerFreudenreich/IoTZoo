@@ -26,9 +26,17 @@ public static class VirtualEsp32Topics
 
     public static string Display6Number(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_6/{deviceIndex}/number";
 
+    public static string LcdDisplay(string baseTopic, int deviceIndex) => $"{baseTopic}/lcd160x/{deviceIndex}";
+
     public static string ButtonCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/pushed_counter";
 
     public static string ButtonSetCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/set_counter";
+
+    public static string RotaryValue(string baseTopic, int deviceIndex) => $"{baseTopic}/rotary_encoder/{deviceIndex}/value";
+
+    public static string RotarySetValue(string baseTopic, int deviceIndex) => $"{baseTopic}/rotary_encoder/{deviceIndex}/set_value";
+
+    public static string RotaryButtonPressed(string baseTopic, int deviceIndex) => $"{baseTopic}/rotary_encoder/{deviceIndex}/button_pressed";
 
     public static string SwitchOn(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/on";
 
@@ -72,11 +80,30 @@ public static class VirtualEsp32Topics
             });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
-                     string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
+                      string.Equals(device.DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase))
+                  .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic
+            {
+                Topic = LcdDisplay(baseTopic, index),
+                Description = $"Display text or LCD commands on LCD2004 display {index}.",
+                MessageDirection = MessageDirection.Outbound
+            });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                      string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
                  .Select(device => device.DeviceIndex!.Value).Distinct())
         {
             topics.Add(new KnownTopic { Topic = ButtonCounter(baseTopic, index), Description = $"Button {index} was pushed x times.", MessageDirection = MessageDirection.Inbound });
             topics.Add(new KnownTopic { Topic = ButtonSetCounter(baseTopic, index), Description = $"Reset push counter for button {index}.", MessageDirection = MessageDirection.Outbound });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "HW-040", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic { Topic = RotaryValue(baseTopic, index), Description = $"Value of rotary encoder {index} changed.", MessageDirection = MessageDirection.Inbound });
+            topics.Add(new KnownTopic { Topic = RotarySetValue(baseTopic, index), Description = $"Sets the value of the rotary encoder {index}.", MessageDirection = MessageDirection.Outbound });
+            topics.Add(new KnownTopic { Topic = RotaryButtonPressed(baseTopic, index), Description = $"Button of rotary encoder {index} was pressed. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                      string.Equals(device.DeviceType, "SWITCH", StringComparison.OrdinalIgnoreCase))

@@ -701,7 +701,7 @@ public static class ConnectedDevices
                        new DevicePin
                        {
                          MicrocontrollerGpoPin = "21",
-                         PinName               = "SCA",
+                         PinName               = "SDA",
                          IsReadOnly = true
                        }
                      }
@@ -730,7 +730,7 @@ public static class ConnectedDevices
                        new DevicePin
                        {
                          MicrocontrollerGpoPin = "21",
-                         PinName               = "SCA",
+                         PinName               = "SDA",
                          IsReadOnly = true
                        }
                      },

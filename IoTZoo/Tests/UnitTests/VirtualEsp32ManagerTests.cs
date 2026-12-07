@@ -55,7 +55,13 @@ public class VirtualEsp32ManagerTests
                 {
                     MacAddress = mac,
                     ProjectName = project,
-                    Devices = new List<ConnectedDevice> { new() { DeviceType = "TM1637_4", DeviceIndex = 0, IsEnabled = true } }
+                    Devices = mac == firstMac
+                        ? new List<ConnectedDevice>
+                        {
+                            new() { DeviceType = "TM1637_4", DeviceIndex = 0, IsEnabled = true },
+                            new() { DeviceType = "LCD160x", DeviceIndex = 0, IsEnabled = true }
+                        }
+                        : new List<ConnectedDevice> { new() { DeviceType = "TM1637_4", DeviceIndex = 0, IsEnabled = true } }
                 });
             }
             await publisher.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).Build(), TestContext.Current.CancellationToken);
@@ -83,13 +89,26 @@ public class VirtualEsp32ManagerTests
             Assert.Equal("00:00", second.DisplayValues[0]);
             Assert.Equal("00:00", third.DisplayValues[0]);
 
+            const string lcdPayload = "[{\"text\":\"Weather forecast\",\"x\":0,\"y\":0}]";
+            var lcdUpdated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            manager.StateChanged += () =>
+            {
+                if (first.LcdDisplayValues.TryGetValue(0, out var value) && value == lcdPayload) lcdUpdated.TrySetResult();
+            };
+            var lcdMessage = new MqttApplicationMessageBuilder().WithTopic(first.GetLcdDisplayTopic(0)).WithPayload(lcdPayload).Build();
+            Assert.True((await publisher.PublishAsync(lcdMessage, TestContext.Current.CancellationToken)).IsSuccess);
+            await lcdUpdated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal(lcdPayload, first.LcdDisplayValues[0]);
+            Assert.Equal(string.Empty, second.LcdDisplayValues.GetValueOrDefault(0, string.Empty));
+
             await manager.StopIfMatchesAsync(firstMac);
             Assert.False(manager.IsStarted(firstMac));
             Assert.True(second.IsRunning);
             Assert.True(third.IsRunning);
             var restarted = await manager.StartAsync("first", firstMac);
             Assert.Equal("00:00", restarted.DisplayValues[0]);
-            Assert.Single((await store.GetAsync(firstMac))!.Devices);
+            Assert.Equal(string.Empty, restarted.LcdDisplayValues[0]);
+            Assert.Equal(2, (await store.GetAsync(firstMac))!.Devices.Count);
             await manager.StopProjectAsync("first");
             Assert.Single(manager.Instances);
             Assert.Same(third, manager.Instances[0]);

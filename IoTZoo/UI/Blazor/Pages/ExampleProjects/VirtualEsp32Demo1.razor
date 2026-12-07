@@ -52,6 +52,14 @@
    </MudItem>
 </MudGrid>
 
+<MudText Typo="Typo.h5" Class="mt-5">Wiring</MudText>
+<MudText>Each device is connected to its own ESP32; the two controllers communicate through MQTT. The diagrams show the controllers' configuration when available, or the demo defaults otherwise.</MudText>
+<MudText Typo="Typo.h6" Class="mt-3">ESP32 1: Button (@VirtualEsp32Demo1Setup.ButtonMac)</MudText>
+<ConnectedDeviceWiringDiagram Devices="@(ButtonController?.ConnectedDevices ?? ButtonWiringDevices)" ShowDemo1PowerWiring="true" />
+<MudText Typo="Typo.body2">Connect the button between its configured GPIO and ground; the ESP32 provides the pull-up internally.</MudText>
+<MudText Typo="Typo.h6" Class="mt-3">ESP32 2: Buzzer (@VirtualEsp32Demo1Setup.BuzzerMac)</MudText>
+<ConnectedDeviceWiringDiagram Devices="@(BuzzerController?.ConnectedDevices ?? BuzzerWiringDevices)" ShowDemo1PowerWiring="true" />
+
 <MudText Typo="Typo.h5" Class="mt-5">Create virtual microcontrollers manually</MudText>
 <MudText>Alternatively, create a project under Projects, then open <MudLink Href="VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink>. Select the project and New virtual ESP32, and click Start virtual ESP32. Select New virtual ESP32 again and start the second controller. Note the two MAC addresses. Open <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, select the project, configure connected devices for the first controller and add Button. Configure the second controller and add Buzzer. Save each configuration; the simulator registers the topics automatically. Use the actual MAC addresses and device indexes when creating the rule. The visualization above is linked to the controllers created by the demo setup.</MudText>
 <MudText Typo="Typo.body2">Saved virtual controllers start when IoTZoo starts. Stop or restart them on the Virtual ESP32 Simulator page. MQTT must be connected for both controllers.</MudText>

@@ -1,0 +1,35 @@
+@page "/VirtualEsp32Demo2"
+@using IotZoo.Components
+@using IotZoo.Services
+@inherits IotZoo.Pages.PageBase
+
+<MudText Typo="Typo.h3">Virtual ESP32 Demo2</MudText>
+<MudText>A virtual ESP32 in the picea project requests Hanover's current weather forecast every hour and displays it on an LCD2004.</MudText>
+<MudAlert Severity="Severity.Info" Class="my-3">Configure an MQTT namespace in Settings, connect IoTZoo to the broker, then start the demo. The current namespace is used automatically. This creates or reuses project picea, one saved virtual controller, and both rules.</MudAlert>
+<ConnectedDeviceWiringDiagram Devices="@WiringDevices" ShowDemo2PowerWiring="true" />
+<MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@settingUp" OnClick="SetUpAsync">Set up / start demo</MudButton>
+<MudText Typo="Typo.body2">Existing unrelated configurations are not overwritten. Press the button again to start the saved controller if it was stopped.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">Live visualization</MudText>
+@if (DisplayController is { } display && display.LcdDisplayValues.TryGetValue(0, out var payload))
+{
+   <MudPaper Class="pa-4 mt-2" Style="max-width: 760px" Outlined="true">
+      <MudText Typo="Typo.h6">ESP32: LCD2004</MudText>
+      <MudText Typo="Typo.body2">@VirtualEsp32Demo2Setup.DisplayMac</MudText>
+      <Lcd2004Display Payload="@payload" Label="Weather forecast" />
+      <MudText>Display topic: @display.GetLcdDisplayTopic(0)</MudText>
+      @if (!display.IsRunning)
+      {
+         <MudText Color="Color.Error">The virtual ESP32 is disconnected from MQTT.</MudText>
+      }
+   </MudPaper>
+}
+else
+{
+   <MudAlert Severity="Severity.Info" Class="mt-2">The virtual ESP32 is stopped or not configured. Set up / start the demo to create it.</MudAlert>
+}
+
+<MudText Typo="Typo.h5" Class="mt-5">Rules</MudText>
+<MudText Typo="Typo.body2">Both rules use <code>@VirtualEsp32Demo2Setup.SourceTopic</code>. Priority 5 fetches the weather with <code>@VirtualEsp32Demo2Setup.WeatherForecastPayload</code>; priority 6 writes the forecast to the LCD2004. Setup triggers the rules immediately, waits for the forecast, and triggers them again to initialize the display without waiting for the next full hour.</MudText>
+<MudText Typo="Typo.body2">The display shows Weather forecast on line 1, Hanover on line 2, and the current value of <code>@(DataTransferService.NamespaceName)/@VirtualEsp32Demo2Setup.ProjectName/@VirtualEsp32Demo2Setup.WeatherTopic</code> on line 3.</MudText>
+<MudText Typo="Typo.body2">The saved virtual controller starts automatically when IoTZoo starts. Stop or restart it on the <MudLink Href="VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink> page. The forecast requires an available Internet connection.</MudText>

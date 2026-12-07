@@ -93,9 +93,9 @@
       <MudTd DataLabel="FirmwareVersion">@context.FirmwareVersion</MudTd>
       @*       <MudTd DataLabel="Description">@context.Description</MudTd> *@
       <MudTd DataLabel="Online">@(context.Online == null ? "unkown" : context.Online)</MudTd>
-      <MudTd DataLabel="BootDateTime">@(context.BootDateTime == null ? "never" : context.BootDateTime)</MudTd>
+         <MudTd DataLabel="BootDateTime">@(context.BootDateTime == null ? "never" : context.BootDateTime)</MudTd>
       <MudTd DataLabel="">
-         <div style="width: 330px;">
+         <div style="width: 370px;">
             <MudTooltip Color="Color.Tertiary">
                <ChildContent>
                   <MudFab @onclick="@(() => EditMicrocontrollerAsync(@context))"
@@ -189,12 +189,49 @@
                           Size="Size.Small"
                           IconSize="Size.Small" />
                </ChildContent>
-               <TooltipContent>
-                  <MudText Typo="Typo.h6">Send Microcontroller Configuration via POST (ProjectName, MessageBrokerIp) to Microcontroller</MudText>
-               </TooltipContent>
-            </MudTooltip>
-         </div>
-      </MudTd>
+                        <TooltipContent>
+                           <MudText Typo="Typo.h6">Send Microcontroller Configuration via POST (ProjectName, MessageBrokerIp) to Microcontroller</MudText>
+                        </TooltipContent>
+                     </MudTooltip>
+                     @if (context.FirmwareVersion == "virtual")
+                     {
+                        @if (VirtualSimulator.IsStarted(context.MacAddress))
+                        {
+                           <MudTooltip Color="Color.Tertiary">
+                              <ChildContent>
+                                 <MudFab @onclick="@(() => StopVirtualMicrocontrollerAsync(context))"
+                                         Disabled="@IsChangingVirtualController"
+                                         Style="Margin: 1px;"
+                                         Color="Color.Error"
+                                         StartIcon="@Icons.Material.Filled.Stop"
+                                         Size="Size.Small"
+                                         IconSize="Size.Small" />
+                              </ChildContent>
+                              <TooltipContent>
+                                 <MudText Typo="Typo.h6">Stop virtual ESP32</MudText>
+                              </TooltipContent>
+                           </MudTooltip>
+                        }
+                        else
+                        {
+                           <MudTooltip Color="Color.Tertiary">
+                              <ChildContent>
+                                 <MudFab @onclick="@(() => StartVirtualMicrocontrollerAsync(context))"
+                                         Disabled="@IsChangingVirtualController"
+                                         Style="Margin: 1px;"
+                                         Color="Color.Success"
+                                         StartIcon="@Icons.Material.Filled.PlayArrow"
+                                         Size="Size.Small"
+                                         IconSize="Size.Small" />
+                              </ChildContent>
+                              <TooltipContent>
+                                 <MudText Typo="Typo.h6">Start virtual ESP32</MudText>
+                              </TooltipContent>
+                           </MudTooltip>
+                        }
+                     }
+                  </div>
+               </MudTd>
    </RowTemplate>
 </MudTable>
    <MudOverlay Visible="IsBusy" Absolute="true" DarkBackground="true">

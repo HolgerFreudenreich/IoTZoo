@@ -30,6 +30,12 @@ namespace IotZoo.Pages
 
         protected string Expression { get; set; } = string.Empty;
         protected string Payload { get; set; } = string.Empty;
+        protected int RotaryValue { get; private set; }
+        protected long RotaryPressCount { get; private set; }
+
+        protected void RotateEncoder(int direction) => RotaryValue = (int)Math.Clamp((long)RotaryValue + direction, int.MinValue, int.MaxValue);
+        protected void PressEncoder() => RotaryPressCount++;
+
         protected string RgbPanelPayload { get; } = System.Text.Json.JsonSerializer.Serialize(new
         {
             brightness = 255,

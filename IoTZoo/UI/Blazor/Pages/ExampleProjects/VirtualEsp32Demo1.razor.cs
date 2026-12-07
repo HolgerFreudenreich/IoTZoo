@@ -11,6 +11,15 @@ public partial class VirtualEsp32Demo1 : PageBase, IDisposable
     [Inject] private VirtualEsp32Manager Manager { get; set; } = null!;
 
     private bool settingUp;
+    private IReadOnlyList<ConnectedDevice> ButtonWiringDevices { get; } = CreateWiringDevices(ConnectedDevices.FromButton());
+    private IReadOnlyList<ConnectedDevice> BuzzerWiringDevices { get; } = CreateWiringDevices(ConnectedDevices.FromBuzzer());
+
+    private static IReadOnlyList<ConnectedDevice> CreateWiringDevices(ConnectedDevice device)
+    {
+        device.DeviceIndex = 0;
+        return new[] { device };
+    }
+
     private VirtualEsp32SimulatorService? ButtonController => Manager.Instances.FirstOrDefault(instance =>
         instance.ProjectName == VirtualEsp32Demo1Setup.ProjectName && string.Equals(instance.MacAddress, VirtualEsp32Demo1Setup.ButtonMac, StringComparison.OrdinalIgnoreCase));
     private VirtualEsp32SimulatorService? BuzzerController => Manager.Instances.FirstOrDefault(instance =>
