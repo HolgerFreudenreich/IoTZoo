@@ -41,6 +41,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private readonly object rotarySync = new();
     private IReadOnlyDictionary<int, RotaryState> rotaryStates = new Dictionary<int, RotaryState>();
     private sealed record RotaryState(int Value, int Min, int Max, bool Circular);
+    private readonly object oledSync = new();
+    private IReadOnlyDictionary<int, VirtualOledState> oledStates = new Dictionary<int, VirtualOledState>();
     private readonly object neoSync = new();
     private IReadOnlyDictionary<(bool IsMatrix, int Index), VirtualNeoPixel> neoPixels = new Dictionary<(bool, int), VirtualNeoPixel>();
     private sealed record NeoConfiguration(int Index, int Rows, int Columns, int Count, bool IsMatrix, bool AlarmZonesEnabled, int RotateClockwise);
@@ -84,6 +86,10 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public string GetDisplay6NumberTopic(int deviceIndex) => VirtualEsp32Topics.Display6Number(baseTopic, deviceIndex);
 
     public string GetLcdDisplayTopic(int deviceIndex) => VirtualEsp32Topics.LcdDisplay(baseTopic, deviceIndex);
+
+    public string GetOledLineTopic(int deviceIndex, int line) => VirtualEsp32Topics.OledLine(baseTopic, deviceIndex, line);
+
+    public string GetOledInvertTopic(int deviceIndex) => VirtualEsp32Topics.OledInvert(baseTopic, deviceIndex);
 
     public string GetButtonCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonCounter(baseTopic, deviceIndex);
 
@@ -136,6 +142,11 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public IReadOnlyDictionary<int, string> Display6Values { get; private set; } = new Dictionary<int, string>();
 
     public IReadOnlyDictionary<int, string> LcdDisplayValues { get; private set; } = new Dictionary<int, string>();
+
+    public IReadOnlyDictionary<int, VirtualOledState> OledStates
+    {
+        get { lock (oledSync) return new Dictionary<int, VirtualOledState>(oledStates); }
+    }
 
     public string? RegistrationError { get; private set; }
 
@@ -209,6 +220,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         connectedDevices = definition.Devices;
         ResetDisplayValues();
         ResetLcdDisplayValues();
+        ResetOledStates();
         ResetButtonCounters();
         ResetSwitchStates();
         ResetNeoPixels(neoConfiguration);
@@ -304,6 +316,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             DisplayValues = new Dictionary<int, string>();
             Display6Values = new Dictionary<int, string>();
             LcdDisplayValues = new Dictionary<int, string>();
+            lock (oledSync) oledStates = new Dictionary<int, VirtualOledState>();
             lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
             lock (switchSync) switchStates = new Dictionary<int, bool>();
             lock (rotarySync) rotaryStates = new Dictionary<int, RotaryState>();
@@ -322,7 +335,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private async Task HandleMessageAsync(MqttApplicationMessageReceivedEventArgs args)
     {
         string topic = args.ApplicationMessage.Topic;
-        string payload = args.ApplicationMessage.ConvertPayloadToString();
+        string payload = args.ApplicationMessage.ConvertPayloadToString() ?? string.Empty;
 
         if (string.Equals(topic, $"{baseTopic}/status", StringComparison.OrdinalIgnoreCase))
         {
@@ -352,6 +365,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 connectedDevices = devices;
                 ResetDisplayValues();
                 ResetLcdDisplayValues();
+                ResetOledStates();
                 ResetButtonCounters();
                 ResetSwitchStates();
                 ResetNeoPixels(neoConfiguration);
@@ -368,7 +382,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!await UpdateRotaryValueAsync(topic, payload) && !UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateNeoPixel(topic, payload))
+            if (!await UpdateRotaryValueAsync(topic, payload) && !UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateOled(topic, payload) && !UpdateNeoPixel(topic, payload))
                 HandleBuzzerBeep(topic, payload);
         }
     }
@@ -645,6 +659,49 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         lock (buttonSync) buttonCounters = counters;
     }
 
+    private bool UpdateOled(string topic, string payload)
+    {
+        bool matched = false;
+        bool valid = true;
+        lock (oledSync)
+        {
+            foreach (var display in oledStates)
+            {
+                VirtualOledState? updated = null;
+                if (string.Equals(topic, GetOledInvertTopic(display.Key), StringComparison.Ordinal))
+                {
+                    matched = true;
+                    valid = payload is "0" or "1";
+                    if (valid) updated = display.Value.WithInverted(payload == "1");
+                }
+                else
+                {
+                    for (int line = 0; line < VirtualOledState.LineCount; line++)
+                    {
+                        if (!string.Equals(topic, GetOledLineTopic(display.Key, line), StringComparison.Ordinal)) continue;
+                        matched = true;
+                        updated = display.Value.WithLine(line, payload);
+                        break;
+                    }
+                }
+                if (!matched) continue;
+                if (updated is not null) oledStates = new Dictionary<int, VirtualOledState>(oledStates) { [display.Key] = updated };
+                break;
+            }
+        }
+        if (matched && valid) StateChanged?.Invoke();
+        else if (matched) logger.LogWarning("Invalid OLED payload received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+        return matched;
+    }
+
+    private void ResetOledStates()
+    {
+        var states = connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                string.Equals(device.DeviceType, "OLED_SSD1306", StringComparison.OrdinalIgnoreCase))
+            .Select(device => device.DeviceIndex!.Value).Distinct().ToDictionary(index => index, _ => new VirtualOledState());
+        lock (oledSync) oledStates = states;
+    }
+
     private bool UpdateLcdDisplay(string topic, string payload)
     {
         foreach (int index in LcdDisplayValues.Keys)
@@ -757,7 +814,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["OLED_SSD1306"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

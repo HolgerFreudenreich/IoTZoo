@@ -415,7 +415,8 @@ public class VirtualEsp32SimulatorTests
             var aliveMessage = JsonSerializer.Deserialize<AliveMessage>(alive.ConvertPayloadToString())!;
             Assert.Equal(macAddress, aliveMessage.Microcontroller.MacAddress);
             Assert.NotNull(aliveMessage.SupportedDevices);
-            Assert.Equal(9, aliveMessage.SupportedDevices.Count);
+            Assert.Equal(10, aliveMessage.SupportedDevices.Count);
+            Assert.True(aliveMessage.SupportedDevices["OLED_SSD1306"]);
             Assert.True(aliveMessage.SupportedDevices["WS2818_PIXEL_MATRIX"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_4"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_6"]);

@@ -21,6 +21,10 @@
       {
          <MudText Typo="Typo.body2" Class="mb-2">Configured GPIO connections are shown between the ESP32 and each device. Power and ground wiring is not inferred from the device configuration.</MudText>
       }
+      @if (Devices.Any(device => string.Equals(device.DeviceType, "OLED_SSD1306", StringComparison.OrdinalIgnoreCase)))
+      {
+         <MudText Typo="Typo.body2" Class="mb-2">SSD1306 module pin order and supply voltage vary; check the actual module before connecting it. ESP32 GPIOs are not 5 V tolerant.</MudText>
+      }
       <div style="overflow-x:auto;">
          <div style="position:relative; height:@($"{DiagramHeight}px"); min-width:1200px;">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 @DiagramHeight" preserveAspectRatio="none" role="img" aria-label="ESP32 connected device wiring diagram" style="position:absolute; inset:0 auto 0 0; width:1200px; height:100%; pointer-events:none; z-index:2;">
@@ -82,6 +86,9 @@
                            {
                               <Lcd1602Display Value="IoT Zoo" Label="@GetDeviceLabel(device)" Width="420" ShowConnections="true" />
                            }
+                           break;
+                        case "OLED_SSD1306":
+                           <OledSsd1306 Label="@GetDeviceLabel(device)" Width="320" />
                            break;
                         case "Button":
                            <ToggleButton Topic="@GetButtonTopic(device)" Message="0" Label="@GetDeviceLabel(device)" Disabled="true" />

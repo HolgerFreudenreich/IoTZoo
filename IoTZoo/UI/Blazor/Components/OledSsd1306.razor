@@ -1,0 +1,26 @@
+@using Microsoft.AspNetCore.Components
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 245" width="@Width" role="img" aria-label="@($"{Label}: {(Inverted ? "inverted" : "normal")}")" style="max-width:100%; height:auto;">
+   <defs><clipPath id="@clipId"><rect x="52" y="39" width="256" height="128" /></clipPath></defs>
+   <rect x="6" y="6" width="348" height="220" rx="8" fill="#164c37" stroke="#0d3126" stroke-width="3" />
+   <circle cx="23" cy="23" r="8" fill="#d5bd79" /><circle cx="337" cy="23" r="8" fill="#d5bd79" />
+   <rect x="43" y="30" width="274" height="146" rx="4" fill="#202427" stroke="#596163" stroke-width="3" />
+   <rect x="52" y="39" width="256" height="128" fill="@(Inverted ? "#e8faff" : "#050b10")" />
+   <g clip-path="@($"url(#{clipId})")" fill="@(Inverted ? "#050b10" : "#e8faff")" font-family="monospace" font-size="16" letter-spacing="2.4">
+      @for (int line = 0; line < 6; line++)
+      {
+         <g><text x="52" y="@(54 + line * 16)" xml:space="preserve">@(line < Lines.Count ? Lines[line] : string.Empty)</text></g>
+      }
+   </g>
+   <text x="180" y="196" fill="#e6f4e9" font-family="sans-serif" font-size="13" text-anchor="middle">@Label</text>
+   <g fill="#d6b563"><rect x="117" y="217" width="20" height="22" /><rect x="153" y="217" width="20" height="22" /><rect x="189" y="217" width="20" height="22" /><rect x="225" y="217" width="20" height="22" /></g>
+   <g fill="white" font-family="sans-serif" font-size="9" text-anchor="middle"><text x="127" y="213">GND</text><text x="163" y="213">VCC</text><text x="199" y="213">SCL</text><text x="235" y="213">SDA</text></g>
+</svg>
+
+@code {
+   [Parameter] public IReadOnlyList<string> Lines { get; set; } = Array.Empty<string>();
+   [Parameter] public bool Inverted { get; set; }
+   [Parameter] public string Label { get; set; } = "SSD1306 OLED";
+   [Parameter] public int Width { get; set; } = 360;
+   private readonly string clipId = $"oled-{Guid.NewGuid():N}";
+}

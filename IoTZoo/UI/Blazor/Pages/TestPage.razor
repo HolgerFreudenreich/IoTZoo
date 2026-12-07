@@ -71,6 +71,12 @@
 <Esp32 Width="200" />
 <Esp32 Width="200" ShowBottom="true" />
 <br />
+@{
+   var today = DateTime.Today;
+   var oledLines = new[] { "IoTZoo", today.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), $"KW {System.Globalization.ISOWeek.GetWeekOfYear(today)}" };
+}
+<OledSsd1306 Lines="@oledLines" />
+<br />
 <MudStack>
    <TM1637_6Display Value="12:34:12" Label="Time" Width="500" ShowConnections="true"></TM1637_6Display>
    <Lcd1602Display Value="Holger Freudenreich" Width="500" ShowConnections="true" Label="IoT Zoo"></Lcd1602Display>
