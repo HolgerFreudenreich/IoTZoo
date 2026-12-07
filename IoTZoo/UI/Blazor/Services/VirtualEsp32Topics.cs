@@ -28,6 +28,10 @@ public static class VirtualEsp32Topics
 
     public static string LcdDisplay(string baseTopic, int deviceIndex) => $"{baseTopic}/lcd160x/{deviceIndex}";
 
+    public static string OledLine(string baseTopic, int deviceIndex, int line) => $"{baseTopic}/oled/{deviceIndex}/line/{line}/text";
+
+    public static string OledInvert(string baseTopic, int deviceIndex) => $"{baseTopic}/oled/{deviceIndex}/invert";
+
     public static string ButtonCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/pushed_counter";
 
     public static string ButtonSetCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/set_counter";
@@ -89,6 +93,14 @@ public static class VirtualEsp32Topics
                 Description = $"Display text or LCD commands on LCD2004 display {index}.",
                 MessageDirection = MessageDirection.Outbound
             });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                      string.Equals(device.DeviceType, "OLED_SSD1306", StringComparison.OrdinalIgnoreCase))
+                  .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            for (int line = 0; line < VirtualOledState.LineCount; line++)
+                topics.Add(new KnownTopic { Topic = OledLine(baseTopic, index, line), Description = $"Text for line {line} of OLED display {index}.", MessageDirection = MessageDirection.Outbound });
+            topics.Add(new KnownTopic { Topic = OledInvert(baseTopic, index), Description = "Invert display: 1 for inverted, 0 for normal.", MessageDirection = MessageDirection.Outbound });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                       string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
