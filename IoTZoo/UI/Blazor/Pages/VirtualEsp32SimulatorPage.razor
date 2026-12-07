@@ -52,7 +52,8 @@
       <MudAlert Severity="Severity.Warning">The MQTT connection was lost. Stop the simulator and start it again to reconnect.</MudAlert>
    }
    <MudText Typo="Typo.body2">MQTT base topic: @instance.BaseTopic</MudText>
-   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, switches, buzzers, NEO pixels, NEO matrices, LCD2004 or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically.</MudText>
+   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, switches, HW-040 rotary encoders, buzzers, NEO pixels, NEO matrices, LCD2004 or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically.</MudText>
+   <MudText Typo="Typo.body2">Rotary encoders turn one step per click, honor BoundaryMinValue, BoundaryMaxValue and CircleValue, and reset to zero within the configured range when started or reconfigured. Acceleration and physical encoder steps are not simulated.</MudText>
    <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Button counters, switch states and NEO pixels reset when the simulator starts or its device configuration is saved. NEO supports 1–1024 LEDs via numberOfLeds, displayed in rows of up to 8. A NEO matrix uses numberOfLedsPerColumn and numberOfLedsPerRow (1–128 each, at most 1024 LEDs total); extensions 0 disables alarm zones and 1 enables them. At rotateClockwise 0, matrix rows start at the top with index 0 on the right; rotateClockwise 90, 180 or 270 rotates the commanded pattern clockwise on the physical matrix. Pixel commands and enabled alarms are processed while the simulator runs, even when this page is closed; presets are not supported. Switches start OFF and publish their state changes with the milliseconds since simulator startup. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
    @if (instance.RegistrationError is not null)
    {
@@ -67,6 +68,15 @@
          <MudText>Push counter: @button.Value</MudText>
          <MudText>Counter topic: @instance.GetButtonCounterTopic(button.Key)</MudText>
          <MudText>Set counter topic: @instance.GetButtonSetCounterTopic(button.Key)</MudText>
+      </MudPaper>
+   }
+   @foreach (var encoder in instance.RotaryValues.OrderBy(item => item.Key))
+   {
+      <MudPaper @key="(instance, encoder.Key)" Class="pa-4" Style="max-width: 900px; overflow-wrap: anywhere;">
+         <RotaryEncoder Label="@($"Virtual HW-040 #{encoder.Key}")" Value="@encoder.Value" Disabled="@(!instance.IsRunning)" OnRotate="@(direction => RotateEncoderAsync(instance, encoder.Key, direction))" OnPress="@(() => PressEncoderAsync(instance, encoder.Key))" />
+         <MudText>Value topic: @instance.GetRotaryValueTopic(encoder.Key)</MudText>
+         <MudText>Set value topic: @instance.GetRotarySetValueTopic(encoder.Key)</MudText>
+         <MudText>Button topic: @instance.GetRotaryButtonPressedTopic(encoder.Key)</MudText>
       </MudPaper>
    }
    @foreach (var switchState in instance.SwitchStates.OrderBy(item => item.Key))

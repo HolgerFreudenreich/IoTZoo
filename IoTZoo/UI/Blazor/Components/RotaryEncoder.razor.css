@@ -1,0 +1,10 @@
+.rotary-press:not(:disabled) {
+    cursor: pointer;
+}
+
+.rotary-press:active:not(:disabled) .rotary-knob {
+    transform: scale(0.94);
+    transform-box: fill-box;
+    transform-origin: center;
+    filter: brightness(0.7);
+}

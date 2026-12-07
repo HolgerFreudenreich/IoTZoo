@@ -166,6 +166,26 @@ public class VirtualEsp32SimulatorPageBase : PageBase, IDisposable
         }
     }
 
+    protected async Task RotateEncoderAsync(VirtualEsp32SimulatorService instance, int deviceIndex, int direction)
+    {
+        try { await instance.RotateEncoderAsync(deviceIndex, direction); }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not rotate encoder {DeviceIndex} on virtual ESP32.", deviceIndex);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
+    protected async Task PressEncoderAsync(VirtualEsp32SimulatorService instance, int deviceIndex)
+    {
+        try { await instance.PressEncoderAsync(deviceIndex); }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not press encoder {DeviceIndex} on virtual ESP32.", deviceIndex);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
     protected async Task SetSwitchAsync(VirtualEsp32SimulatorService instance, int deviceIndex, bool isOn)
     {
         try

@@ -38,6 +38,9 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private IReadOnlyDictionary<int, ushort> buttonCounters = new Dictionary<int, ushort>();
     private readonly object switchSync = new();
     private IReadOnlyDictionary<int, bool> switchStates = new Dictionary<int, bool>();
+    private readonly object rotarySync = new();
+    private IReadOnlyDictionary<int, RotaryState> rotaryStates = new Dictionary<int, RotaryState>();
+    private sealed record RotaryState(int Value, int Min, int Max, bool Circular);
     private readonly object neoSync = new();
     private IReadOnlyDictionary<(bool IsMatrix, int Index), VirtualNeoPixel> neoPixels = new Dictionary<(bool, int), VirtualNeoPixel>();
     private sealed record NeoConfiguration(int Index, int Rows, int Columns, int Count, bool IsMatrix, bool AlarmZonesEnabled, int RotateClockwise);
@@ -86,6 +89,10 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public string GetButtonSetCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonSetCounter(baseTopic, deviceIndex);
 
+    public string GetRotaryValueTopic(int deviceIndex) => VirtualEsp32Topics.RotaryValue(baseTopic, deviceIndex);
+    public string GetRotarySetValueTopic(int deviceIndex) => VirtualEsp32Topics.RotarySetValue(baseTopic, deviceIndex);
+    public string GetRotaryButtonPressedTopic(int deviceIndex) => VirtualEsp32Topics.RotaryButtonPressed(baseTopic, deviceIndex);
+
     public string GetSwitchOnTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOn(baseTopic, deviceIndex);
 
     public string GetSwitchOffTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOff(baseTopic, deviceIndex);
@@ -117,6 +124,11 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public IReadOnlyDictionary<int, ushort> ButtonCounters
     {
         get { lock (buttonSync) return buttonCounters; }
+    }
+
+    public IReadOnlyDictionary<int, int> RotaryValues
+    {
+        get { lock (rotarySync) return rotaryStates.ToDictionary(item => item.Key, item => item.Value.Value); }
     }
 
     public IReadOnlyDictionary<int, string> DisplayValues { get; private set; } = new Dictionary<int, string>();
@@ -182,6 +194,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             throw new InvalidOperationException("The virtual ESP32 belongs to a different project.");
         }
         var neoConfiguration = GetNeoConfiguration(definition.Devices);
+        var rotaryConfiguration = GetRotaryConfiguration(definition.Devices);
         await store.SaveAsync(definition);
         microcontroller = new KnownMicrocontroller
         {
@@ -199,6 +212,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         ResetButtonCounters();
         ResetSwitchStates();
         ResetNeoPixels(neoConfiguration);
+        lock (rotarySync) rotaryStates = rotaryConfiguration;
         uptime = Stopwatch.StartNew();
         RegistrationError = null;
 
@@ -292,6 +306,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             LcdDisplayValues = new Dictionary<int, string>();
             lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
             lock (switchSync) switchStates = new Dictionary<int, bool>();
+            lock (rotarySync) rotaryStates = new Dictionary<int, RotaryState>();
             ResetNeoPixels(Array.Empty<NeoConfiguration>());
             uptime.Stop();
             RegistrationError = null;
@@ -327,6 +342,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 var devices = JsonSerializer.Deserialize<List<ConnectedDevice>>(payload)
                     ?? throw new JsonException("Device configuration must be a JSON array.");
                 var neoConfiguration = GetNeoConfiguration(devices);
+                var rotaryConfiguration = GetRotaryConfiguration(devices);
                 await store.SaveAsync(new VirtualEsp32Definition
                 {
                     MacAddress = MacAddress,
@@ -339,6 +355,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 ResetButtonCounters();
                 ResetSwitchStates();
                 ResetNeoPixels(neoConfiguration);
+                lock (rotarySync) rotaryStates = rotaryConfiguration;
                 await RegisterTopicsAsync();
                 RegistrationError = null;
             }
@@ -351,9 +368,100 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateNeoPixel(topic, payload))
+            if (!await UpdateRotaryValueAsync(topic, payload) && !UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateNeoPixel(topic, payload))
                 HandleBuzzerBeep(topic, payload);
         }
+    }
+
+    private static IReadOnlyDictionary<int, RotaryState> GetRotaryConfiguration(IEnumerable<ConnectedDevice> devices)
+    {
+        var result = new Dictionary<int, RotaryState>();
+        foreach (var device in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "HW-040", StringComparison.OrdinalIgnoreCase)))
+        {
+            int index = device.DeviceIndex!.Value;
+            string? Property(string name) => device.PropertyValues?.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))?.Value;
+            int ReadBound(string name, int fallback)
+            {
+                string? text = Property(name);
+                if (text is null) return fallback;
+                if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
+                    throw new ArgumentException($"HW-040 {index}: {name} must be an integer.");
+                return value;
+            }
+            int min = ReadBound("BoundaryMinValue", 0);
+            int max = ReadBound("BoundaryMaxValue", 255);
+            if (min > max) throw new ArgumentException($"HW-040 {index}: minimum must not exceed maximum.");
+            string? circleText = Property("CircleValue");
+            if (circleText is not null && !bool.TryParse(circleText, out _))
+                throw new ArgumentException($"HW-040 {index}: CircleValue must be true or false.");
+            bool circular = circleText is not null && bool.Parse(circleText);
+            if (!result.TryAdd(index, new RotaryState(Math.Clamp(0, min, max), min, max, circular)))
+                throw new ArgumentException($"HW-040 index {index} is configured more than once.");
+        }
+        return result;
+    }
+
+    public async Task RotateEncoderAsync(int deviceIndex, int direction)
+    {
+        if (direction is not (-1 or 1)) throw new ArgumentOutOfRangeException(nameof(direction));
+        await lifecycleGate.WaitAsync();
+        try
+        {
+            if (!IsRunning) throw new InvalidOperationException("The virtual ESP32 is not connected to the MQTT broker.");
+            int next;
+            lock (rotarySync)
+            {
+                if (!rotaryStates.TryGetValue(deviceIndex, out var state))
+                    throw new InvalidOperationException($"Rotary encoder {deviceIndex} is not configured or enabled.");
+                long candidate = (long)state.Value + direction;
+                next = candidate > state.Max ? (state.Circular ? state.Min : state.Max)
+                    : candidate < state.Min ? (state.Circular ? state.Max : state.Min) : (int)candidate;
+                if (next == state.Value) return;
+                rotaryStates = new Dictionary<int, RotaryState>(rotaryStates) { [deviceIndex] = state with { Value = next } };
+            }
+            StateChanged?.Invoke();
+            await PublishAsync(GetRotaryValueTopic(deviceIndex), next.ToString(CultureInfo.InvariantCulture));
+        }
+        finally { lifecycleGate.Release(); }
+    }
+
+    public async Task PressEncoderAsync(int deviceIndex)
+    {
+        await lifecycleGate.WaitAsync();
+        try
+        {
+            if (!IsRunning) throw new InvalidOperationException("The virtual ESP32 is not connected to the MQTT broker.");
+            lock (rotarySync)
+                if (!rotaryStates.ContainsKey(deviceIndex))
+                    throw new InvalidOperationException($"Rotary encoder {deviceIndex} is not configured or enabled.");
+            uint milliseconds = unchecked((uint)uptime.ElapsedMilliseconds);
+            await PublishAsync(GetRotaryButtonPressedTopic(deviceIndex), milliseconds.ToString(CultureInfo.InvariantCulture));
+        }
+        finally { lifecycleGate.Release(); }
+    }
+
+    private async Task<bool> UpdateRotaryValueAsync(string topic, string payload)
+    {
+        int index;
+        int next;
+        lock (rotarySync)
+        {
+            var match = rotaryStates.FirstOrDefault(item => string.Equals(topic, GetRotarySetValueTopic(item.Key), StringComparison.Ordinal));
+            if (match.Value is null) return false;
+            index = match.Key;
+            if (!int.TryParse(payload, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
+            {
+                logger.LogWarning("Invalid rotary encoder value received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+                return true;
+            }
+            next = Math.Clamp(value, match.Value.Min, match.Value.Max);
+            if (next == match.Value.Value) return true;
+            rotaryStates = new Dictionary<int, RotaryState>(rotaryStates) { [index] = match.Value with { Value = next } };
+        }
+        StateChanged?.Invoke();
+        await PublishAsync(GetRotaryValueTopic(index), next.ToString(CultureInfo.InvariantCulture));
+        return true;
     }
 
     private static List<NeoConfiguration> GetNeoConfiguration(IEnumerable<ConnectedDevice> devices)
@@ -649,7 +757,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

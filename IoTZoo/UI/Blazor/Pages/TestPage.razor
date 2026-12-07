@@ -84,4 +84,10 @@
 </MudStack>
 <ToggleButton Label="Toggle" />
 <SwitchButton Label="Switch" />
+<MudPaper Elevation="3" Class="pa-4 mt-4">
+   <MudText Typo="Typo.h6">HW-040 Rotary Encoder Test</MudText>
+   <MudText Typo="Typo.body2">Local test only; no MQTT messages are published.</MudText>
+   <RotaryEncoder Label="Test rotary encoder" Value="@RotaryValue" OnRotate="RotateEncoder" OnPress="PressEncoder" />
+   <MudText>Button presses: @RotaryPressCount</MudText>
+</MudPaper>
 
