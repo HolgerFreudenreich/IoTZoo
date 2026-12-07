@@ -17,6 +17,7 @@ using Domain.Pocos;
 using Json.Path;
 using Microsoft.Extensions.Logging;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Domain.Services.RuleEngine;
@@ -186,16 +187,22 @@ public class VariablesResolver : IVariablesResolver
             : formula.Substring(FunctionNames.ReadFromMemory.Length, formula.Length - FunctionNames.ReadFromMemory.Length);
 
         string[] topicArguments = topicName.Split(',');
-        string nettoTopicName = CleanArgument(topicArguments[0]);
-        string? defaultValue = topicArguments.Length > 1 ? CleanArgument(topicArguments[1]) : null;
+        string trimmedInput = input.TrimStart();
+        bool isJson = trimmedInput.StartsWith('{') || trimmedInput.StartsWith('[');
+        string nettoTopicName = CleanArgument(topicArguments[0], isJson);
+        string? defaultValue = topicArguments.Length > 1 ? CleanArgument(topicArguments[1], isJson) : null;
 
         bool isArrayIndexer = input.Length > indexEnd + 1 && input[indexEnd + 1] == '[';
 
         return new ReadCall(formula, topicName, nettoTopicName, defaultValue, hasBrackets, isArrayIndexer, startIndex, indexEnd);
     }
 
-    private static string CleanArgument(string argument)
+    private static string CleanArgument(string argument, bool isJson)
     {
+        if (isJson)
+        {
+            argument = JsonSerializer.Deserialize<string>($"\"{argument}\"")!.Replace("\"", string.Empty);
+        }
         return argument.Replace("'", string.Empty).Replace("\\\"", string.Empty).Trim();
     }
 

@@ -80,6 +80,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public string GetDisplay6NumberTopic(int deviceIndex) => VirtualEsp32Topics.Display6Number(baseTopic, deviceIndex);
 
+    public string GetLcdDisplayTopic(int deviceIndex) => VirtualEsp32Topics.LcdDisplay(baseTopic, deviceIndex);
+
     public string GetButtonCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonCounter(baseTopic, deviceIndex);
 
     public string GetButtonSetCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonSetCounter(baseTopic, deviceIndex);
@@ -120,6 +122,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public IReadOnlyDictionary<int, string> DisplayValues { get; private set; } = new Dictionary<int, string>();
 
     public IReadOnlyDictionary<int, string> Display6Values { get; private set; } = new Dictionary<int, string>();
+
+    public IReadOnlyDictionary<int, string> LcdDisplayValues { get; private set; } = new Dictionary<int, string>();
 
     public string? RegistrationError { get; private set; }
 
@@ -191,6 +195,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         baseTopic = $"{dataTransferService.NamespaceName}/{projectName}/{microcontroller.BoardType}/{microcontroller.MacAddress}";
         connectedDevices = definition.Devices;
         ResetDisplayValues();
+        ResetLcdDisplayValues();
         ResetButtonCounters();
         ResetSwitchStates();
         ResetNeoPixels(neoConfiguration);
@@ -284,6 +289,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             connectedDevices = new();
             DisplayValues = new Dictionary<int, string>();
             Display6Values = new Dictionary<int, string>();
+            LcdDisplayValues = new Dictionary<int, string>();
             lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
             lock (switchSync) switchStates = new Dictionary<int, bool>();
             ResetNeoPixels(Array.Empty<NeoConfiguration>());
@@ -329,6 +335,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 });
                 connectedDevices = devices;
                 ResetDisplayValues();
+                ResetLcdDisplayValues();
                 ResetButtonCounters();
                 ResetSwitchStates();
                 ResetNeoPixels(neoConfiguration);
@@ -344,7 +351,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateNeoPixel(topic, payload))
+            if (!UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateNeoPixel(topic, payload))
                 HandleBuzzerBeep(topic, payload);
         }
     }
@@ -530,6 +537,25 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         lock (buttonSync) buttonCounters = counters;
     }
 
+    private bool UpdateLcdDisplay(string topic, string payload)
+    {
+        foreach (int index in LcdDisplayValues.Keys)
+        {
+            if (!string.Equals(topic, GetLcdDisplayTopic(index), StringComparison.OrdinalIgnoreCase)) continue;
+            if (Lcd2004Display.IsValidPayload(payload))
+            {
+                LcdDisplayValues = new Dictionary<int, string>(LcdDisplayValues) { [index] = payload };
+                StateChanged?.Invoke();
+            }
+            else
+            {
+                logger.LogWarning("Invalid LCD2004 payload received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+            }
+            return true;
+        }
+        return false;
+    }
+
     private bool UpdateDisplay(string topic, string payload, bool sixDigits)
     {
         var displays = sixDigits ? Display6Values : DisplayValues;
@@ -565,6 +591,13 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     {
         DisplayValues = CreateDisplayValues("TM1637_4", "00:00");
         Display6Values = CreateDisplayValues("TM1637_6", "00:00:00");
+    }
+
+    private void ResetLcdDisplayValues()
+    {
+        LcdDisplayValues = connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                string.Equals(device.DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase))
+            .Select(device => device.DeviceIndex!.Value).Distinct().ToDictionary(index => index, _ => string.Empty);
     }
 
     private Dictionary<int, string> CreateDisplayValues(string type, string initialValue) =>
@@ -616,7 +649,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

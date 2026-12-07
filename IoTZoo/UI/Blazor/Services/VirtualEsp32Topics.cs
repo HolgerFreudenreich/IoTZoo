@@ -26,6 +26,8 @@ public static class VirtualEsp32Topics
 
     public static string Display6Number(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_6/{deviceIndex}/number";
 
+    public static string LcdDisplay(string baseTopic, int deviceIndex) => $"{baseTopic}/lcd160x/{deviceIndex}";
+
     public static string ButtonCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/pushed_counter";
 
     public static string ButtonSetCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/set_counter";
@@ -72,7 +74,18 @@ public static class VirtualEsp32Topics
             });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
-                     string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
+                      string.Equals(device.DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase))
+                  .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic
+            {
+                Topic = LcdDisplay(baseTopic, index),
+                Description = $"Display text or LCD commands on LCD2004 display {index}.",
+                MessageDirection = MessageDirection.Outbound
+            });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                      string.Equals(device.DeviceType, "BUTTON", StringComparison.OrdinalIgnoreCase))
                  .Select(device => device.DeviceIndex!.Value).Distinct())
         {
             topics.Add(new KnownTopic { Topic = ButtonCounter(baseTopic, index), Description = $"Button {index} was pushed x times.", MessageDirection = MessageDirection.Inbound });

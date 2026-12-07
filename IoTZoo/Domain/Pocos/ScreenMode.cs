@@ -41,6 +41,7 @@ public enum ScreenMode
    ExampleProject04 = 104,
    ExampleProject05 = 105,
    VirtualEsp32Demo1 = 106,
+   VirtualEsp32Demo2 = 107,
 
    HowToFlashFirmware = 200,
    InstructionsRunOnDocker = 201,

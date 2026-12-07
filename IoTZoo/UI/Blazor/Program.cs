@@ -94,6 +94,7 @@ builder.Services.AddSingleton<IProjectCrudService, ProjectDatabaseService>();
 builder.Services.AddSingleton<VirtualEsp32Store>();
 builder.Services.AddSingleton<VirtualEsp32Manager>();
 builder.Services.AddSingleton<VirtualEsp32Demo1Setup>();
+builder.Services.AddSingleton<VirtualEsp32Demo2Setup>();
 builder.Services.AddSingleton<ServerUsbEsp32Service>();
 builder.Services.AddSingleton<EspOtaUploader>();
 builder.Services.AddTransient<IMicrocontrollerService, MicrocontrollerService>();

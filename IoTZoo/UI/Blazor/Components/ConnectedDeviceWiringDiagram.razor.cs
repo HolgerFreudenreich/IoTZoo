@@ -27,7 +27,10 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
     [Parameter, EditorRequired]
     public IReadOnlyList<ConnectedDevice> Devices { get; set; } = Array.Empty<ConnectedDevice>();
 
-    private int WireCount => Devices.Sum(device => device.Pins?.Count(pin => !string.IsNullOrWhiteSpace(pin.MicrocontrollerGpoPin)) ?? 0);
+    [Parameter] public bool ShowDemo1PowerWiring { get; set; }
+    [Parameter] public bool ShowDemo2PowerWiring { get; set; }
+
+    private int WireCount => Devices.Sum(device => device.Pins?.Count(IsAssignedPin) ?? 0);
     private int BoardTop => Math.Max(100, 40 + WireCount * 6);
     private int DiagramHeight => Math.Max(MinimumDiagramHeight, Math.Max(Devices.Count * RowHeight, BoardTop + 520));
 
@@ -48,12 +51,12 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
                 for (int pinIndex = 0; pinIndex < device.Pins.Count; pinIndex++)
                 {
                     DevicePin pin = device.Pins[pinIndex];
-                    if (string.IsNullOrWhiteSpace(pin.MicrocontrollerGpoPin))
+                    if (!IsAssignedPin(pin))
                         continue;
 
-                    (bool isLeft, int pinRow) = GetEsp32PinLocation(pin.MicrocontrollerGpoPin, wireIndex);
+                    (bool isLeft, int pinRow) = GetEsp32PinLocation(pin.MicrocontrollerGpoPin!, wireIndex);
                     yield return new WireConnection(
-                        GetGpioKey(pin.MicrocontrollerGpoPin),
+                        GetGpioKey(pin.MicrocontrollerGpoPin!),
                         device,
                         pin,
                         isLeft,
@@ -73,6 +76,29 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
         .GroupBy(wire => wire.GpioKey, StringComparer.Ordinal)
         .Select((group, index) => new WireGroup(group.Key, group.ToList(), WireColors[index % WireColors.Length], index));
 
+    private IEnumerable<PowerWire> DemoPowerWires
+    {
+        get
+        {
+            for (int index = 0; index < Devices.Count; index++)
+            {
+                var device = Devices[index];
+                int row = index * RowHeight;
+                if (ShowDemo1PowerWiring && device.DeviceType is ("Button" or "Buzzer"))
+                {
+                    yield return new PowerWire(device, "GND → " + (device.DeviceType == "Button" ? "Button" : "−"), "#666666", BoardTop + 28 + 13 * 28, row + 205, false);
+                    if (device.DeviceType == "Buzzer")
+                        yield return new PowerWire(device, "3V3 → + (optional; check module)", "#d32f2f", BoardTop + 28 + 14 * 28, row + 245, true);
+                }
+                if (ShowDemo2PowerWiring && device.DeviceType == "LCD160x")
+                {
+                    yield return new PowerWire(device, "GND → LCD GND", "#666666", BoardTop + 28 + 13 * 28, row + 220, false);
+                    yield return new PowerWire(device, "3V3 → LCD VCC (3.3V-compatible only)", "#d32f2f", BoardTop + 28 + 14 * 28, row + 245, true);
+                }
+            }
+        }
+    }
+
     private static string GetSharedTrunkPath(WireGroup group)
     {
         WireConnection source = group.Wires[0];
@@ -88,6 +114,9 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
         int rightRouteX = 264 + group.GroupIndex * 5;
         return $"M {source.StartX} {source.StartY} H 256 L {rightRouteX} {source.StartY} V {laneY} H 275 C 350 {laneY}, 410 {junctionY}, 500 {junctionY}";
     }
+
+    private static bool IsAssignedPin(DevicePin pin) =>
+        !string.IsNullOrWhiteSpace(pin.MicrocontrollerGpoPin) && pin.MicrocontrollerGpoPin.Trim() != "-1";
 
     private static string GetGpioKey(string pin)
     {
@@ -158,6 +187,7 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
             : "No GPIO pin assignment";
 
     private sealed record WireConnection(string GpioKey, ConnectedDevice Device, DevicePin Pin, bool IsLeft, int PinRow, int StartX, int StartY, int EndY);
+    private sealed record PowerWire(ConnectedDevice Device, string Label, string Color, int StartY, int EndY, bool Optional);
 
     private sealed record WireGroup(string GpioKey, IReadOnlyList<WireConnection> Wires, string Color, int GroupIndex)
     {

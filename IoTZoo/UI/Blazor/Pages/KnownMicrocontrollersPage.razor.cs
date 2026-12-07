@@ -46,6 +46,8 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
 
     protected List<Project> ProjectsCatalog { get; private set; } = new();
 
+    protected bool IsChangingVirtualController { get; private set; }
+
     protected Project? SelectedProject
     {
         get => DataTransferService.SelectedProject;
@@ -78,7 +80,69 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
     protected override void OnInitialized()
     {
         DataTransferService.CurrentScreen = ScreenMode.KnownMicrocontrollers;
+        VirtualSimulator.StateChanged += VirtualSimulator_StateChanged;
         base.OnInitialized();
+    }
+
+    private void VirtualSimulator_StateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public async Task StartVirtualMicrocontrollerAsync(KnownMicrocontroller microcontroller)
+    {
+        if (IsChangingVirtualController || microcontroller.FirmwareVersion != "virtual" || VirtualSimulator.IsStarted(microcontroller.MacAddress))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(microcontroller.ProjectName) || string.IsNullOrWhiteSpace(microcontroller.MacAddress))
+        {
+            Snackbar.Add("The virtual ESP32 needs a project and MAC address before it can be started.", Severity.Warning);
+            return;
+        }
+
+        IsChangingVirtualController = true;
+        try
+        {
+            await VirtualSimulator.StartAsync(microcontroller.ProjectName, microcontroller.MacAddress);
+            Snackbar.Add($"Virtual ESP32 {microcontroller.MacAddress} started.", Severity.Success);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not start virtual ESP32 {MacAddress}.", microcontroller.MacAddress);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+        finally
+        {
+            IsChangingVirtualController = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public async Task StopVirtualMicrocontrollerAsync(KnownMicrocontroller microcontroller)
+    {
+        if (IsChangingVirtualController || microcontroller.FirmwareVersion != "virtual" || !VirtualSimulator.IsStarted(microcontroller.MacAddress))
+        {
+            return;
+        }
+
+        IsChangingVirtualController = true;
+        try
+        {
+            await VirtualSimulator.StopIfMatchesAsync(microcontroller.MacAddress);
+            Snackbar.Add($"Virtual ESP32 {microcontroller.MacAddress} stopped.", Severity.Info);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not stop virtual ESP32 {MacAddress}.", microcontroller.MacAddress);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+        finally
+        {
+            IsChangingVirtualController = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     /// <summary>
@@ -378,6 +442,10 @@ public class KnownMicrocontrollersPageBase : PageBase, IDisposable
     public void Dispose()
     {
         disposalCancellation.Cancel();
+        if (VirtualSimulator is not null)
+        {
+            VirtualSimulator.StateChanged -= VirtualSimulator_StateChanged;
+        }
         timerService?.Dispose();
     }
 }

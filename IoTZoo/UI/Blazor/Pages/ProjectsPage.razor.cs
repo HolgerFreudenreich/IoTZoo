@@ -411,17 +411,22 @@ public class ProjectsPageBase : PageBase
 
     protected async Task DeleteProject(Project project)
     {
-        if (VirtualSimulator.Instances.Any(instance => instance.ProjectName == project.ProjectName))
-        {
-            Snackbar.Add("Stop the project's virtual ESP32 controllers using their Stop buttons before deleting the project.", Severity.Warning);
-            return;
-        }
-
         bool? result = await DialogService.ShowMessageBoxAsync("Delete",
                                                           message: $"Do you want to delete the Project '{project.ProjectName}'?",
                                                           yesText: "Yes", cancelText: "No");
         if (!result.HasValue)
         {
+            return;
+        }
+
+        try
+        {
+            await VirtualSimulator.StopProjectAsync(project.ProjectName);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not stop virtual ESP32 controllers for project {ProjectName}.", project.ProjectName);
+            Snackbar.Add($"Could not stop the project's virtual ESP32 controllers: {exception.GetBaseException().Message}", Severity.Error);
             return;
         }
 
