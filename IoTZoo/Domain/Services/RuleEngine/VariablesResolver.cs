@@ -98,7 +98,7 @@ public class VariablesResolver : IVariablesResolver
 
     private async Task<string?> GetTopicPayload(string topic)
     {
-        TopicEntry? topicFromMemory = (from data in DataTransferService.ReceivedTopicsQueue where data.Topic == topic select data).SingleOrDefault();
+        TopicEntry? topicFromMemory = (from data in DataTransferService.ReceivedTopicsQueue where data.Topic == topic select data).FirstOrDefault();
         if (topicFromMemory != null)
         {
             return topicFromMemory.Payload ?? string.Empty;
@@ -221,7 +221,21 @@ public class VariablesResolver : IVariablesResolver
 
     private async Task<string> ResolveFromDatabase(string input, ReadCall call)
     {
-        KnownTopic? topicFromDatabase = await KnownTopicsDatabaseService.GetKnownTopicByTopicName("", call.NettoTopicName); // fixme Holger
+        string prefix = DataTransferService.NamespaceName + "/";
+        KnownTopic? topicFromDatabase;
+        if (!string.IsNullOrEmpty(DataTransferService.NamespaceName) && call.NettoTopicName.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            string projectAndTopic = call.NettoTopicName.Substring(prefix.Length);
+            int separator = projectAndTopic.IndexOf('/');
+            topicFromDatabase = separator > 0 && separator < projectAndTopic.Length - 1
+                ? await KnownTopicsDatabaseService.GetKnownTopicByTopicName(projectAndTopic.Substring(0, separator), projectAndTopic.Substring(separator + 1))
+                : null;
+        }
+        else
+        {
+            topicFromDatabase = await KnownTopicsDatabaseService.GetKnownTopicByTopicName("", call.NettoTopicName);
+        }
+
         if (null != topicFromDatabase && !string.IsNullOrEmpty(topicFromDatabase.LastPayload))
         {
             if (call.IsArrayIndexer)

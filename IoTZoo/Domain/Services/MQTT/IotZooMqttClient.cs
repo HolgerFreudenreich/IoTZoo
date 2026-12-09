@@ -174,6 +174,35 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
             firstConnected = true;
             var projects = await ProjectService.LoadProjects();
 
+            // Add the day-mode topic to projects created before it became a default topic.
+            foreach (var project in projects)
+            {
+                try
+                {
+                    var dayModeTopic = await KnownTopicsDatabaseService.GetKnownTopicByTopicName(project.ProjectName, TopicConstants.IS_DAY_MODE);
+                    if (dayModeTopic is null)
+                    {
+                        await KnownTopicsDatabaseService.Save(new KnownTopic
+                        {
+                            NamespaceName = DataTransferService.NamespaceName,
+                            ProjectName = project.ProjectName,
+                            Topic = TopicConstants.IS_DAY_MODE,
+                            Description = "1 = day, 0 = night",
+                            MessageDirection = MessageDirection.Outbound
+                        }, allowUpdate: false);
+                    }
+                    else if (dayModeTopic.MessageDirection != MessageDirection.Outbound)
+                    {
+                        dayModeTopic.MessageDirection = MessageDirection.Outbound;
+                        await KnownTopicsDatabaseService.Save(dayModeTopic);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Failed to register is_day_mode for project {ProjectName}", project.ProjectName);
+                }
+            }
+
             // publish <ProjectName>/INIT topic.
             foreach (var project in projects)
             {
@@ -397,7 +426,7 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
             if (messageHandlingResult != null)
             {
                 messageHandlingResult.EnqueuedTopic =
-                    (from data in DataTransferService.ReceivedTopicsQueue where data.Topic == topicEntry.Topic select data)
+                    (from data in DataTransferService.ReceivedTopicsQueue where data.FullQualifiedTopic == topicEntry.FullQualifiedTopic select data)
                     .FirstOrDefault();
                 if (messageHandlingResult.EnqueuedTopic != null)
                 {

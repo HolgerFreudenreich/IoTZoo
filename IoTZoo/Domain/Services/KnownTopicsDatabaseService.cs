@@ -403,7 +403,7 @@ public class KnownTopicsDatabaseService : DataServiceBase, IKnownTopicsCrudServi
             ProjectName = project.ProjectName,
             Topic = $"{TopicConstants.IS_DAY_MODE}",
             Description = "1 = day, 0 = night",
-            MessageDirection = MessageDirection.Inbound
+            MessageDirection = MessageDirection.Outbound
         }, allowUpdate: false);
         // Philps Hue
         await Save(new KnownTopic
