@@ -195,7 +195,7 @@ public class MqttExplorerBase : MqttPageBase, IDisposable
             }
 
             var enqueuedTopic = GroupTopics
-                ? ReceivedTopicsQueue.FirstOrDefault(data => data.Topic == topicEntry.Topic)
+                ? ReceivedTopicsQueue.FirstOrDefault(data => data.FullQualifiedTopic == topicEntry.FullQualifiedTopic)
                 : null;
 
             if (enqueuedTopic != null)

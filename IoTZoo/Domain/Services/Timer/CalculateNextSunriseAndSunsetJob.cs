@@ -24,8 +24,12 @@ using System.Reflection;
 
 namespace Domain.Services.Timer;
 
+[DisallowConcurrentExecution]
 public class CalculateNextSunriseAndSunsetJob : MqttPublisher, IJob
 {
+    private static readonly object DayModePublishLock = new();
+    private static DateTime lastDayModePublishMinuteUtc = DateTime.MinValue;
+
     protected ISettingsCrudService SettingsCrudService { get; set; } = null!;
 
     protected IProjectCrudService ProjectCrudService { get; set; } = null!;
@@ -51,6 +55,7 @@ public class CalculateNextSunriseAndSunsetJob : MqttPublisher, IJob
             double longitude = await SettingsCrudService.GetSettingDouble(SettingCategory.Location, SettingKey.Longitude);
 
             var projects = await ProjectCrudService.LoadProjects();
+            await PublishIsDayModeAsync(projects, latitude, longitude);
 
             SunriseCalc homeLocationSun = new SunriseCalc(latitude,
                                                           longitude)
@@ -153,8 +158,6 @@ public class CalculateNextSunriseAndSunsetJob : MqttPublisher, IJob
                 {
                     await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{project.ProjectName}/{TopicConstants.MINUTES_NEXT_SUNSET}",
                                                            minutesUntilSunset.ToString("F0"));
-
-                    await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{project.ProjectName}/{TopicConstants.IS_DAY_MODE}", (minutesUntilSunset < minutesUntilSunrise).ToString());
                 }
 
                 if (minutesUntilSunset <= 1 && minutesUntilSunset > 0)
@@ -175,6 +178,58 @@ public class CalculateNextSunriseAndSunsetJob : MqttPublisher, IJob
         catch (Exception ex)
         {
             Logger.LogError(ex, $"{MethodBase.GetCurrentMethod()} failed!");
+        }
+    }
+
+    private async Task PublishIsDayModeAsync(IEnumerable<Project>? projects, double latitude, double longitude)
+    {
+        if (projects is null)
+        {
+            return;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        DateTime currentMinuteUtc = new(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc);
+        lock (DayModePublishLock)
+        {
+            if (lastDayModePublishMinuteUtc == currentMinuteUtc)
+            {
+                Logger.LogWarning("Skipping duplicate is_day_mode publication in minute {MinuteUtc}", currentMinuteUtc);
+                return;
+            }
+
+            lastDayModePublishMinuteUtc = currentMinuteUtc;
+        }
+
+        var sun = new SunriseCalc(latitude, longitude) { Day = DateTime.Today };
+        sun.GetSunrise(out DateTime sunriseUtc);
+        if ((sunriseUtc - now).TotalMinutes < 0)
+        {
+            sun.Day = DateTime.Today.AddDays(1);
+            sun.GetSunrise(out sunriseUtc);
+        }
+
+        sun.Day = DateTime.Today;
+        sun.GetSunset(out DateTime sunsetUtc);
+        if ((sunsetUtc - now).TotalMinutes < 0)
+        {
+            sun.Day = DateTime.Today.AddDays(1);
+            sun.GetSunset(out sunsetUtc);
+        }
+
+        string payload = ((sunsetUtc - now).TotalMinutes < (sunriseUtc - now).TotalMinutes).ToString();
+        foreach (Project project in projects)
+        {
+            try
+            {
+                string topic = $"{DataTransferService.NamespaceName}/{project.ProjectName}/{TopicConstants.IS_DAY_MODE}";
+                await MqttClient.PublishAsync(topic, payload);
+                Logger.LogDebug("Published {Payload} to {Topic}", payload, topic);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to publish is_day_mode for project {ProjectName}", project.ProjectName);
+            }
         }
     }
 }

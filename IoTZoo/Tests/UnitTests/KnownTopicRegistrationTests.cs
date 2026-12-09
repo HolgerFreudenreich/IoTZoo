@@ -42,6 +42,12 @@ public class KnownTopicRegistrationTests
         Assert.True(first.KeepHistory);
         Assert.True(second.KeepHistory);
         Assert.Equal(MessageDirection.Inbound, first.MessageDirection);
+        var firstDayMode = await database.Service.GetKnownTopicByTopicName("one", TopicConstants.IS_DAY_MODE);
+        var secondDayMode = await database.Service.GetKnownTopicByTopicName("two", TopicConstants.IS_DAY_MODE);
+        Assert.NotNull(firstDayMode);
+        Assert.NotNull(secondDayMode);
+        Assert.Equal(MessageDirection.Outbound, firstDayMode.MessageDirection);
+        Assert.Equal(MessageDirection.Outbound, secondDayMode.MessageDirection);
         var parent = await database.Service.GetKnownTopicByTopicName("one", TopicConstants.INIT);
         Assert.NotNull(parent);
         Assert.Equal(parent.KnownTopicId, first.ParentKnownTopicId);
