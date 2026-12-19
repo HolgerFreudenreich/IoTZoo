@@ -33,7 +33,6 @@ using MudBlazor;
 using MudBlazor.Services;
 using Quartz;
 using Serilog;
-using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -67,13 +66,10 @@ const string MqttPasswordEncryptionKeyConfigKey = "AppSettings:MqttPasswordEncry
 if (string.IsNullOrWhiteSpace(builder.Configuration[MqttPasswordEncryptionKeyConfigKey]))
 {
     string databaseDirectory = Path.Combine(builder.Environment.ContentRootPath, "Database");
-    string keyFilePath = Path.Combine(databaseDirectory, "MqttPasswordEncryptionKey.txt");
-    if (!File.Exists(keyFilePath))
-    {
-        Directory.CreateDirectory(databaseDirectory);
-        File.WriteAllText(keyFilePath, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
-    }
-    builder.Configuration[MqttPasswordEncryptionKeyConfigKey] = File.ReadAllText(keyFilePath).Trim();
+    string persistentDirectory = Path.Combine(databaseDirectory, "Data");
+    string legacyKeyPath = Path.Combine(databaseDirectory, "MqttPasswordEncryptionKey.txt");
+    builder.Configuration[MqttPasswordEncryptionKeyConfigKey] =
+        PasswordEncryptionKeyStore.GetOrCreate(persistentDirectory, legacyKeyPath);
 }
 
 IConfigurationSection configurationSectionAppSettings = builder.Configuration.GetSection(nameof(AppSettings));

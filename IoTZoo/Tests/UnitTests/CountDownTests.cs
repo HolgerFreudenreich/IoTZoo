@@ -73,6 +73,105 @@ public class CountDownTests
         }
     }
 
+    [Fact]
+    public async Task IntegerArrayTargetPayloadPublishesEachValueAndPreservesOtherArrays()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        var server = new MqttServerFactory().CreateMqttServer(
+            new MqttServerOptionsBuilder().WithDefaultEndpoint().WithDefaultEndpointPort(port).Build());
+        var messages = new ConcurrentQueue<(string Topic, string Payload)>();
+        server.InterceptingPublishAsync += args =>
+        {
+            var message = args.ApplicationMessage;
+            messages.Enqueue((message.Topic, Encoding.UTF8.GetString(message.Payload.ToArray())));
+            return Task.CompletedTask;
+        };
+        await server.StartAsync();
+
+        try
+        {
+            const string namespaceName = "iotzoo";
+            const string projectName = "picea";
+            var integerArrayRule = new Rule
+            {
+                NamespaceName = namespaceName,
+                ProjectName = projectName,
+                SourceTopic = "source",
+                TargetTopic = "integer_target",
+                TargetPayload = "[10, 20, 30, 40, 50]",
+                Priority = 0
+            };
+            var objectArrayRule = new Rule
+            {
+                NamespaceName = namespaceName,
+                ProjectName = projectName,
+                SourceTopic = "source",
+                TargetTopic = "object_target",
+                TargetPayload = "[{\"value\":10}]",
+                Priority = 1
+            };
+            var rules = new Mock<IRulesCrudService>();
+            rules.Setup(x => x.GetRules(It.IsAny<bool>())).ReturnsAsync(new List<Rule>());
+            rules.Setup(x => x.GetRulesBySourceTopic(It.IsAny<KnownTopic>(), true))
+                .ReturnsAsync(new List<Rule> { integerArrayRule, objectArrayRule });
+            rules.Setup(x => x.Save(It.IsAny<Rule>())).Returns(Task.CompletedTask);
+
+            var dataTransfer = new Mock<IDataTransferService>();
+            dataTransfer.SetupGet(x => x.NamespaceName).Returns(namespaceName);
+            dataTransfer.SetupGet(x => x.MqttBrokerSettings).Returns(new MqttBrokerSettings { Ip = "127.0.0.1", Port = port });
+            var knownTopics = new Mock<IKnownTopicsCrudService>();
+            knownTopics.Setup(x => x.GetKnownTopicByTopicName(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync((KnownTopic?)null);
+            var projects = new Mock<IProjectCrudService>();
+            projects.Setup(x => x.LoadProjects()).ReturnsAsync(new List<Project>());
+            var expressionEvaluation = new Mock<IExpressionEvaluationService>();
+            expressionEvaluation.Setup(x => x.EvaluateExpressionAsync(It.IsAny<string?>(), It.IsAny<string?>()))
+                .ReturnsAsync(new ExpressionEvaluationResult { Matches = true });
+            var prepareTargetPayload = new Mock<IPrepareTargetPayload>();
+            prepareTargetPayload.Setup(x => x.Execute(It.IsAny<string?>(), It.IsAny<string?>()))
+                .ReturnsAsync((string? expression, string? _) => expression);
+
+            using var client = new IotZooMqttClient(
+                Options.Create(new AppSettings()), Mock.Of<IKnownMicrocontrollerCrudService>(), dataTransfer.Object,
+                knownTopics.Object, Mock.Of<IHueBridgeService>(), projects.Object,
+                NullLogger<IotZooMqttClient>.Instance, rules.Object, Mock.Of<ISettingsCrudService>(),
+                Mock.Of<ITopicHistoryCrudService>(), expressionEvaluation.Object, prepareTargetPayload.Object,
+                Mock.Of<ICronCrudService>(), Mock.Of<ICountDownFactory>(),
+                new MailSenderService(Mock.Of<ISettingsCrudService>(), knownTopics.Object, dataTransfer.Object,
+                    NullLogger<MailSenderService>.Instance));
+
+            await client.Connect("127.0.0.1", port, "iotzoo/picea/source");
+            var result = await client.HandleMqttMessage(new TopicEntry
+            {
+                NamespaceName = namespaceName,
+                ProjectName = projectName,
+                Topic = "source",
+                Payload = "trigger"
+            });
+
+            Assert.Equal(new[] { "10", "20", "30", "40", "50", "[{\"value\":10}]" },
+                result.TargetPayloads.Select(topic => topic!.Payload));
+            Assert.Equal(new[]
+            {
+                ("iotzoo/picea/integer_target", "10"),
+                ("iotzoo/picea/integer_target", "20"),
+                ("iotzoo/picea/integer_target", "30"),
+                ("iotzoo/picea/integer_target", "40"),
+                ("iotzoo/picea/integer_target", "50"),
+                ("iotzoo/picea/object_target", "[{\"value\":10}]")
+            }, messages.ToArray());
+        }
+        finally
+        {
+            await server.StopAsync();
+            server.Dispose();
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

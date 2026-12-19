@@ -307,11 +307,8 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
             await RulesService.Save(rule);
             if (rule.ExpressionEvaluationResult)
             {
-                var targetPayload = await PublishTargetPayload(rule, topicEntry);
-                if (targetPayload != null)
-                {
-                    messageHandlingResult.TargetPayloads.Add(targetPayload);
-                }
+                var targetPayloads = await PublishTargetPayload(rule, topicEntry);
+                messageHandlingResult.TargetPayloads.AddRange(targetPayloads);
             }
         }
         return messageHandlingResult;
@@ -473,21 +470,48 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
         return applicationMessage;
     }
 
-    private async Task<TopicEntry?> PublishTargetPayload(Rule rule, TopicEntry topicEntry)
+    private async Task<List<TopicEntry?>> PublishTargetPayload(Rule rule, TopicEntry topicEntry)
+    {
+        string? targetPayload = await PrepareTargetPayload.Execute(expression: rule.TargetPayload, payload: topicEntry.Payload);
+        if (null == targetPayload || string.IsNullOrEmpty(rule.TargetTopicFullQualified))
+        {
+            return new List<TopicEntry?> { new TopicEntry() };
+        }
+
+        List<TopicEntry?> publishedTopics = new();
+        foreach (string payload in ExpandIntegerArrayTargetPayloads(targetPayload))
+        {
+            publishedTopics.Add(await PublishTargetPayload(rule, payload));
+        }
+
+        return publishedTopics;
+    }
+
+    private static IReadOnlyList<string> ExpandIntegerArrayTargetPayloads(string targetPayload)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(targetPayload);
+            if (document.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                JsonElement[] values = document.RootElement.EnumerateArray().ToArray();
+                if (values.All(value => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _)))
+                {
+                    return values.Select(value => value.GetRawText()).ToArray();
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return new[] { targetPayload };
+    }
+
+    private async Task<TopicEntry?> PublishTargetPayload(Rule rule, string targetPayload)
     {
         TopicEntry publishedTopic = new();
-        string? targetPayload = await PrepareTargetPayload.Execute(expression: rule.TargetPayload, payload: topicEntry.Payload);
-        if (null == targetPayload)
-        {
-            return publishedTopic;
-        }
-
-        if (string.IsNullOrEmpty(rule.TargetTopicFullQualified))
-        {
-            return publishedTopic;
-        }
-
-        MqttApplicationMessage applicationMessage = CreateApplicationMessage(rule.TargetTopicFullQualified, targetPayload);
+        MqttApplicationMessage applicationMessage = CreateApplicationMessage(rule.TargetTopicFullQualified!, targetPayload);
 
         if (rule.DelayMs > 0)
         {
