@@ -76,5 +76,5 @@
 <br />
 <MudText>Ports exposed by the compose stack: 8085 (web/HTTP), 8443 (web/HTTPS), 1883 (MQTT), and 8267 (ESP flashing).</MudText>
 <br />
-<MudText>The SQLite databases and logs are stored in the named Docker volume "iotzoo_databases". Rebuilding or restarting the stack preserves this data. Do not use "docker compose down -v" or remove the volume unless you intend to delete it.</MudText>
+<MudText>The SQLite databases, logs, and password-encryption key are stored in the named Docker volume "iotzoo_databases". Rebuilding or restarting the stack preserves this data. Do not use "docker compose down -v" or remove the volume unless you intend to delete it.</MudText>
 <MudText>Virtual ESP32 definitions are stored in a VirtualEsp32 directory beside the settings database. AppSettings:VirtualEsp32DataDirectory can override this location; include any custom directory in backups and persistent storage. Virtual ESP32s must be started again after the application restarts.</MudText>
