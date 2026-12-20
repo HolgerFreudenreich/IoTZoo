@@ -114,6 +114,9 @@ public class PageBase : ComponentBase
         }
     }
 
+    protected async Task<bool> ConfirmDemoOverwriteAsync(string message) =>
+        await DialogService.ShowMessageBoxAsync("Overwrite configuration?", message, yesText: "Overwrite", cancelText: "Cancel") == true;
+
     protected virtual async Task RefreshData(bool firstRender = false)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();

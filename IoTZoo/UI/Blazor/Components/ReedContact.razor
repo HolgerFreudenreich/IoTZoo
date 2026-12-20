@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="@ViewBox" width="@SvgWidth" height="@SvgHeight"
+     role="img" aria-label="@AccessibleLabel" class="reed-contact-svg" style="max-width:100%;">
+   <title>@AccessibleLabel — @(MagneticFieldPresent ? "Magnetic field detected" : "No magnetic field detected")</title>
+   <defs>
+      <linearGradient id="@BoardGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#e52c28" />
+         <stop offset="0.55" stop-color="#c91818" />
+         <stop offset="1" stop-color="#a90e13" />
+      </linearGradient>
+      <linearGradient id="@GlassGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#ffffff" stop-opacity="0.95" />
+         <stop offset="0.25" stop-color="#f3f5f2" stop-opacity="0.84" />
+         <stop offset="0.72" stop-color="#dce4e1" stop-opacity="0.58" />
+         <stop offset="1" stop-color="#ffffff" stop-opacity="0.9" />
+      </linearGradient>
+      <linearGradient id="@LeadGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#f5f6ef" />
+         <stop offset="0.45" stop-color="#89918d" />
+         <stop offset="0.72" stop-color="#f8f8f2" />
+         <stop offset="1" stop-color="#505653" />
+      </linearGradient>
+      <linearGradient id="@BlueGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#2085e5" />
+         <stop offset="0.5" stop-color="#0753b6" />
+         <stop offset="1" stop-color="#063a8a" />
+      </linearGradient>
+      <linearGradient id="@ChipGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#212626" />
+         <stop offset="1" stop-color="#080b0c" />
+      </linearGradient>
+      <linearGradient id="@PinGradientId" x2="0" y2="1">
+         <stop offset="0" stop-color="#e2e4dd" />
+         <stop offset="0.35" stop-color="#858b84" />
+         <stop offset="0.7" stop-color="#f3f3eb" />
+         <stop offset="1" stop-color="#646963" />
+      </linearGradient>
+      <radialGradient id="@LedGlowId">
+         <stop offset="0" stop-color="#aaffb0" stop-opacity="0.88" />
+         <stop offset="0.32" stop-color="#3cff61" stop-opacity="0.64" />
+         <stop offset="1" stop-color="#22ff4a" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="@LedOffLensGradientId" cx="35%" cy="28%" r="78%">
+         <stop offset="0" stop-color="#ffe9df" />
+         <stop offset="0.28" stop-color="#ef9a85" />
+         <stop offset="0.68" stop-color="#cb5243" />
+         <stop offset="1" stop-color="#8e2925" />
+      </radialGradient>
+      <radialGradient id="@LedLensGradientId" cx="35%" cy="28%" r="78%">
+         @if (MagneticFieldPresent)
+         {
+            <stop offset="0" stop-color="#f2fff1" />
+            <stop offset="0.22" stop-color="#bdffc2" />
+            <stop offset="0.58" stop-color="#35f45d" />
+            <stop offset="1" stop-color="#07952c" />
+         }
+         else
+         {
+            <stop offset="0" stop-color="#fff0e8" />
+            <stop offset="0.25" stop-color="#f2a28f" />
+            <stop offset="0.65" stop-color="#d65b49" />
+            <stop offset="1" stop-color="#9f302a" />
+         }
+      </radialGradient>
+      <filter id="@LedHaloFilterId" x="-100%" y="-100%" width="300%" height="300%">
+         <feGaussianBlur stdDeviation="7" />
+      </filter>
+      <filter id="@ShadowId" x="-30%" y="-30%" width="160%" height="170%">
+         <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+         <feOffset dy="3" />
+         <feComponentTransfer><feFuncA type="linear" slope="0.38" /></feComponentTransfer>
+         <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
+   </defs>
+
+   <rect x="37" y="103" width="184" height="351" rx="5" fill="#770b12" opacity="0.28" />
+   <rect x="34" y="98" width="184" height="351" rx="4" fill="@BoardGradient" stroke="#7f1115" stroke-width="3" />
+   <g fill="none" stroke="#ff6251" stroke-width="2" opacity="0.48">
+      <path d="M 61 133 H 83 V 177 H 113 M 188 130 V 170 H 169 V 186" />
+      <path d="M 71 208 H 103 V 253 H 124 M 192 208 V 241 H 175 V 276" />
+      <path d="M 74 315 V 348 H 123 M 181 319 V 353 H 164" />
+      <path d="M 57 386 H 93 V 415 H 116 M 189 385 V 416 H 167" />
+   </g>
+   <g fill="#f2f1e8" stroke="#651016" stroke-width="3">
+      <circle cx="58" cy="122" r="10" /><circle cx="195" cy="122" r="10" />
+      <circle cx="58" cy="122" r="3" fill="#8c8a7e" /><circle cx="195" cy="122" r="3" fill="#8c8a7e" />
+   </g>
+
+   <g fill="none" stroke="url(#@LeadGradientId)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 58 122 C 25 91 5 64 18 42 C 28 24 48 22 75 22" stroke-width="5" />
+      <path d="M 195 122 C 229 91 248 64 236 42 C 226 24 207 22 183 22" stroke-width="5" />
+      <path d="M 57 119 C 26 89 9 63 21 43 C 32 27 49 25 73 25" stroke="#ffffff" stroke-width="1.3" opacity="0.75" />
+      <path d="M 196 119 C 226 89 244 63 233 43 C 222 27 207 25 185 25" stroke="#ffffff" stroke-width="1.3" opacity="0.75" />
+   </g>
+   <g filter="url(#@ShadowId)">
+      <path d="M 72 22 Q 79 15 91 16 L 174 16 Q 185 17 190 22 L 184 31 Q 179 36 169 36 L 91 36 Q 79 35 73 29 Z"
+            fill="url(#@GlassGradientId)" stroke="#858b87" stroke-width="2" />
+      <path d="M 82 25 H 179" stroke="#ffffff" stroke-width="2" opacity="0.9" />
+      <path d="M 84 19 Q 79 24 84 32 M 178 18 Q 185 23 179 33" fill="none" stroke="#727a75" stroke-width="2" />
+      <path d="M 85 26 H 91 M 169 26 H 177" fill="none" stroke="#747b77" stroke-width="1.6" />
+      <g class="reed-contact-blade reed-contact-blade-left" data-state="@(MagneticFieldPresent ? "closed" : "open")"
+         style="transform:rotate(@(MagneticFieldPresent ? "0deg" : "-7deg"));transform-origin:91px 27px;transform-box:view-box;transition:transform 420ms cubic-bezier(.2,.8,.2,1);">
+         <path d="M 91 26 Q 103 26 119 26 L 132 26 L 132 29 Q 112 30 91 29 Z" fill="#74817d" stroke="#424c49" stroke-width="0.8" />
+         <path d="M 94 27 H 126" stroke="#e9f1ed" stroke-width="0.8" opacity="0.85" />
+         <circle cx="132" cy="27.5" r="1.7" fill="#d8ddd8" stroke="#515a56" stroke-width="0.6" />
+      </g>
+      <g class="reed-contact-blade reed-contact-blade-right" data-state="@(MagneticFieldPresent ? "closed" : "open")"
+         style="transform:rotate(@(MagneticFieldPresent ? "0deg" : "-7deg"));transform-origin:169px 27px;transform-box:view-box;transition:transform 420ms cubic-bezier(.2,.8,.2,1);">
+         <path d="M 169 26 Q 157 26 141 26 L 128 26 L 128 29 Q 148 30 169 29 Z" fill="#74817d" stroke="#424c49" stroke-width="0.8" />
+         <path d="M 166 27 H 134" stroke="#e9f1ed" stroke-width="0.8" opacity="0.85" />
+         <circle cx="128" cy="27.5" r="1.7" fill="#d8ddd8" stroke="#515a56" stroke-width="0.6" />
+      </g>
+   </g>
+
+   <g fill="#f3eee1" font-family="Arial, sans-serif" font-weight="700" stroke="#8c161b" stroke-width="0.55" paint-order="stroke">
+      <text x="50" y="154" font-size="13">S</text><text x="181" y="154" font-size="13">G</text>
+      <text x="47" y="185" font-size="14">+</text><text x="184" y="185" font-size="14">−</text>
+      <text x="183" y="218" font-size="14">R1</text><text x="97" y="204" font-size="14">S</text>
+      <text x="119" y="294" font-size="14">R4</text>
+      <text x="74" y="353" font-size="16">VR1</text><text x="44" y="408" font-size="16">L2</text>
+      <text x="178" y="408" font-size="16">L1</text><text x="176" y="433" font-size="12">R5</text>
+   </g>
+
+   <g class="reed-contact-resistor" filter="url(#@ShadowId)">
+      <rect x="173" y="221" width="25" height="38" rx="2" fill="#292929" stroke="#e8e5d7" stroke-width="2" />
+      <rect x="180" y="226" width="11" height="27" fill="#ddd9c8" />
+      <path d="M 182 231 H 189 M 182 237 H 189" stroke="#a51b1d" stroke-width="2" />
+   </g>
+
+   <g class="reed-contact-trimmer" filter="url(#@ShadowId)">
+      <rect x="46" y="198" width="56" height="117" rx="3" fill="@BlueGradient" stroke="#073b85" stroke-width="2" />
+      <path d="M 51 203 V 309" stroke="#83c2ff" stroke-width="3" opacity="0.46" />
+      <path d="M 96 205 V 308" stroke="#063b8c" stroke-width="2" opacity="0.55" />
+      <text x="76" y="298" transform="rotate(-90 76 298)" text-anchor="middle" fill="#164c95" font-family="Arial, sans-serif" font-size="12" opacity="0.85">W104</text>
+      <circle cx="72" cy="264" r="13" fill="#a17c35" stroke="#53421f" stroke-width="2" />
+      <circle cx="72" cy="264" r="9" fill="#c4a24e" stroke="#e2c36d" stroke-width="1.5" />
+      <path d="M 66 270 L 78 258" stroke="#49381b" stroke-width="3" />
+   </g>
+
+   <g fill="none" stroke="#ded9c8" stroke-width="2">
+      <path d="M 119 286 H 131 V 310 M 119 354 H 131 V 333 M 206 286 H 194 V 310 M 206 354 H 194 V 333" />
+   </g>
+   <g fill="url(#@LeadGradientId)" stroke="#474c48" stroke-width="1">
+      @for (int pin = 0; pin < 8; pin++)
+      {
+         <rect x="@(130 + pin * 10)" y="@(277 + (pin is 0 or 7 ? 8 : 0))" width="6" height="18" rx="2" />
+         <rect x="@(130 + pin * 10)" y="@(357 - (pin is 0 or 7 ? 8 : 0))" width="6" height="18" rx="2" />
+      }
+   </g>
+   <rect x="125" y="297" width="82" height="55" rx="6" fill="url(#@ChipGradientId)" stroke="#b8b2a1" stroke-width="2" filter="url(#@ShadowId)" />
+   <rect x="130" y="302" width="72" height="45" rx="4" fill="#151a1b" stroke="#313637" />
+   <text x="166" y="321" text-anchor="middle" fill="#aeb5b0" font-family="Arial, sans-serif" font-size="12" font-weight="700">LM393</text>
+   <text x="166" y="337" text-anchor="middle" fill="#818985" font-family="Arial, sans-serif" font-size="11">8AK1</text>
+
+   <g class="reed-contact-led" data-led="L2" data-lit="false">
+      <rect x="43" y="383" width="25" height="32" rx="2" fill="#e9e5d7" stroke="#5d2524" stroke-width="2" />
+      <rect x="48" y="388" width="15" height="22" rx="4" fill="url(#@LedOffLensGradientId)" stroke="#b8aa91" />
+      <path d="M 50 392 Q 55 388 60 392" fill="none" stroke="#fff4e8" stroke-width="1.3" opacity="0.72" />
+      <path d="M 50 394 L 60 405" stroke="#f3d9bd" stroke-width="1.2" opacity="0.48" />
+      <text x="55" y="402" text-anchor="middle" fill="#7f1c1c" font-family="sans-serif" font-size="7">LED</text>
+   </g>
+   <g class="reed-contact-led" data-led="L1" data-lit="@(MagneticFieldPresent ? "true" : "false")">
+      @if (MagneticFieldPresent)
+      {
+         <ellipse cx="193" cy="399" rx="28" ry="34" fill="url(#@LedGlowId)" filter="url(#@LedHaloFilterId)" />
+         <ellipse cx="193" cy="399" rx="19" ry="24" fill="url(#@LedGlowId)" opacity="0.58" />
+      }
+      <rect x="181" y="383" width="25" height="32" rx="2" fill="#e9e5d7" stroke="@(MagneticFieldPresent ? "#56ff68" : "#5d2524")" stroke-width="2" />
+      <rect x="186" y="388" width="15" height="22" rx="4" fill="url(#@LedLensGradientId)" stroke="@(MagneticFieldPresent ? "#c2ffca" : "#b8aa91")" stroke-width="1" />
+      <path d="M 188 391 Q 193 387 198 391" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="@(MagneticFieldPresent ? "0.98" : "0.68")" />
+      <path d="M 188 393 L 198 404" stroke="#f3f5db" stroke-width="1.2" opacity="@(MagneticFieldPresent ? "0.64" : "0.42")" />
+      <text x="193" y="402" text-anchor="middle" fill="@(MagneticFieldPresent ? "#075b17" : "#7f1c1c")" font-family="sans-serif" font-size="7">LED</text>
+   </g>
+
+   <g class="reed-contact-pin-labels" fill="#f4eee0" font-family="Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle" stroke="#7d151a" stroke-width="0.45" paint-order="stroke">
+      @for (int pin = 0; pin < HeaderLabels.Length; pin++)
+      {
+         <g><text x="@(77 + pin * 25)" y="418">@HeaderLabels[pin]</text></g>
+      }
+   </g>
+   <g class="reed-contact-pin-header" filter="url(#@ShadowId)">
+      <rect x="65" y="422" width="102" height="23" rx="2" fill="#15191a" stroke="#d5d4cb" stroke-width="2" />
+      @for (int pin = 0; pin < HeaderLabels.Length; pin++)
+      {
+         int centerX = 77 + pin * 25;
+         <rect x="@(centerX - 9)" y="424" width="18" height="19" rx="3" fill="#080b0c" stroke="#343a37" stroke-width="1" />
+         <rect x="@(centerX - 3)" y="427" width="6" height="16" rx="1" fill="url(#@PinGradientId)" stroke="#474c48" stroke-width="1" />
+         <path d="M @(centerX - 1) 429 V 440" stroke="#ffffff" stroke-width="1.2" opacity="0.65" />
+         <rect x="@(centerX - 3)" y="441" width="6" height="31" rx="1" fill="url(#@LeadGradientId)" stroke="#474c48" stroke-width="1" />
+         <path d="M @(centerX - 1) 444 V 469" stroke="#ffffff" stroke-width="1.2" opacity="0.55" />
+      }
+   </g>
+      <g class="reed-contact-metrics" fill="#fff1dc" font-family="Arial, sans-serif" font-size="@EffectiveFontSize" font-weight="700" text-anchor="end" stroke="#7d151a" stroke-width="0.7" paint-order="stroke">
+         <text x="24" y="@FirstMetricBaseline">RPM: @RpmDisplay</text>
+         <text x="24" y="@SecondMetricBaseline">COUNT: @CounterDisplay</text>
+      </g>
+   </svg>

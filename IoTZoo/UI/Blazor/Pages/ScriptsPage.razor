@@ -47,6 +47,8 @@
 <br />
 <MudAlert Severity="Severity.Info">You can execute your Script in your Rule TargetPayload. Please write :: in front of the name of the script function. Example ::GetCalendarWeek().</MudAlert>
 <br />
+<MudAlert Severity="Severity.Info">For stateful scripts, <code>UpdateState(key, update)</code> atomically reads and replaces a string value and returns the update's result. The previous value is null on first use; the update returns <code>(newState, result)</code>. State is isolated by script name and key, held in memory, and lost on restart. Include namespace, project and device in the key when isolation is needed. Concurrent updates are atomic, but their arrival order is not guaranteed. When changing a script, keep its state format compatible or explicitly reset it. Example: <code>string Counter(string id) =&gt; UpdateState(id, old =&gt; ((int.Parse(old ?? "0") + 1).ToString(), (int.Parse(old ?? "0") + 1).ToString()));</code></MudAlert>
+<br />
 <MudTable Items="@Scripts"
           Filter="new Func<Script, bool>(SearchHelper.Search)"
           FixedHeader="true"

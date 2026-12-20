@@ -81,6 +81,32 @@ public class CSharpScriptServiceTests
         Assert.Empty(messages);
     }
 
+    [Fact]
+    public async Task ScriptStateIsIsolatedAndSurvivesScriptEdits()
+    {
+        var first = new Script { ScriptName = "Counter", SourceCode = "string Counter(string id) => UpdateState(id, old => (old + \"x\", old + \"x\"));" };
+        var second = new Script { ScriptName = "Other", SourceCode = "string Other(string id) => UpdateState(id, old => (old + \"y\", old + \"y\"));" };
+        Assert.Null(await service.EvaluateScript(first));
+        Assert.Equal("x", await service.ProcessScript(first, "\"one\""));
+        Assert.Equal("x", await service.ProcessScript(first, "\"two\""));
+        Assert.Equal("y", await service.ProcessScript(second, "\"one\""));
+        first.SourceCode = "string Counter(string id) => UpdateState(id, old => (old + \"z\", old + \"z\"));";
+        Assert.Equal("xz", await service.ProcessScript(first, "\"one\""));
+    }
+
+    [Fact]
+    public void StateUpdatesAreAtomicAndFailuresDoNotCommit()
+    {
+        var store = new ScriptStateStore();
+        Parallel.For(0, 1000, _ => store.Update("s", "id", old =>
+        {
+            string next = (int.Parse(old ?? "0") + 1).ToString();
+            return (next, next);
+        }));
+        Assert.Throws<InvalidOperationException>(() => store.Update("s", "id", _ => throw new InvalidOperationException("failed")));
+        Assert.Equal("1000", store.Update("s", "id", old => (old!, old!)));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("1, 2")]

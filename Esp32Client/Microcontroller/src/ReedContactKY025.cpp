@@ -49,8 +49,8 @@ namespace IotZoo
 
     void KY025::addMqttTopicsToRegister(std::vector<Topic>* const topics) const
     {
-        String topic = getBaseTopic() + "/reed_contact/" + String(getDeviceIndex()) + "/ppm";
-        topics->emplace_back(topic, String(44.6), MessageDirection::IotZooClientInbound);
+        String topic = getBaseTopic() + "/reed_contact/" + String(getDeviceIndex()) + "/rpm";
+        topics->emplace_back(topic, String(0), MessageDirection::IotZooClientInbound);
 
         topic = getBaseTopic() + "/reed_contact/" + String(getDeviceIndex()) + "/counter";
         topics->emplace_back(topic, String(44151), MessageDirection::IotZooClientInbound);

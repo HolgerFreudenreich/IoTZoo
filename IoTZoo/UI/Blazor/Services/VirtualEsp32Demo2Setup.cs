@@ -57,7 +57,9 @@ public sealed class VirtualEsp32Demo2Setup
         new { text = $"Read('{namespaceName}/{ProjectName}/{WeatherTopic}')", x = 0, y = 2 }
     });
 
-    public async Task SetUpAsync()
+    public Task SetUpAsync() => SetUpAsync(null);
+
+    public async Task SetUpAsync(Func<string, Task<bool>>? confirmOverwrite)
     {
         await gate.WaitAsync();
         try
@@ -66,7 +68,6 @@ public sealed class VirtualEsp32Demo2Setup
                 throw new InvalidOperationException("Configure the MQTT namespace and connect IoTZoo to the broker before setting up the demo.");
 
             var project = await projects.LoadProjectByName(ProjectName);
-            await CheckControllerAsync();
 
             if (project is null)
             {
@@ -76,8 +77,8 @@ public sealed class VirtualEsp32Demo2Setup
                     throw new InvalidOperationException("The demo project could not be created. Check the application log.");
             }
 
-            await EnsureDefinitionAsync();
-            bool rulesChanged = await EnsureRulesAsync(project);
+            await EnsureDefinitionAsync(confirmOverwrite);
+            bool rulesChanged = await EnsureRulesAsync(project, confirmOverwrite);
             if (rulesChanged)
                 await mqtt.ApplyRulesAsync();
 
@@ -124,7 +125,7 @@ public sealed class VirtualEsp32Demo2Setup
         throw new TimeoutException($"No weather forecast was received on '{fullQualifiedWeatherTopic}' after triggering the demo rules. Check the weather script and Internet connection.");
     }
 
-    private async Task<bool> EnsureRulesAsync(Project project)
+    private async Task<bool> EnsureRulesAsync(Project project, Func<string, Task<bool>>? confirmOverwrite)
     {
         var existingRules = await rules.GetRulesByProject(project)
             ?? throw new InvalidOperationException("Could not load demo rules.");
@@ -154,7 +155,14 @@ public sealed class VirtualEsp32Demo2Setup
         }
         else if (weatherRule.Count != 1 || !MatchesRule(weatherRule[0], data.NamespaceName, WeatherForecastPayload, WeatherTopic, 5))
         {
-            throw new InvalidOperationException("A different rule already uses the demo weather source and target. Review it in Rules before continuing.");
+            await DemoConflictResolution.ConfirmAsync(confirmOverwrite, $"Project '{ProjectName}' has {weatherRule.Count} conflicting rule(s) from '{SourceTopic}' to '{WeatherTopic}'. Replace them with the demo rule? Duplicate rules will be deleted.");
+            await DemoConflictResolution.ReplaceRuleAsync(rules, weatherRule, new Rule
+            {
+                NamespaceName = data.NamespaceName, ProjectName = ProjectName, SourceTopic = SourceTopic,
+                TargetTopic = WeatherTopic, TargetPayload = WeatherForecastPayload, Enabled = true,
+                Priority = 5, TriggerCondition = TriggerCondition.Always
+            });
+            changed = true;
         }
 
         string displayPayload = CreateDisplayPayload(data.NamespaceName);
@@ -176,7 +184,14 @@ public sealed class VirtualEsp32Demo2Setup
         }
         else if (displayRule.Count != 1 || !MatchesRule(displayRule[0], data.NamespaceName, displayPayload, DisplayTopic, 6))
         {
-            throw new InvalidOperationException("A different rule already uses the demo display source and target. Review it in Rules before continuing.");
+            await DemoConflictResolution.ConfirmAsync(confirmOverwrite, $"Project '{ProjectName}' has {displayRule.Count} conflicting rule(s) from '{SourceTopic}' to '{DisplayTopic}'. Replace them with the demo rule? Duplicate rules will be deleted.");
+            await DemoConflictResolution.ReplaceRuleAsync(rules, displayRule, new Rule
+            {
+                NamespaceName = data.NamespaceName, ProjectName = ProjectName, SourceTopic = SourceTopic,
+                TargetTopic = DisplayTopic, TargetPayload = displayPayload, Enabled = true,
+                Priority = 6, TriggerCondition = TriggerCondition.Always
+            });
+            changed = true;
         }
 
         return changed;
@@ -188,36 +203,28 @@ public sealed class VirtualEsp32Demo2Setup
         string.IsNullOrEmpty(rule.Expression) && rule.Priority == priority &&
         rule.TriggerCondition == TriggerCondition.Always && rule.DelayMs == 0;
 
-    private async Task CheckControllerAsync()
-    {
-        var saved = await store.GetAsync(DisplayMac);
-        var known = await controllers.GetMicrocontroller(DisplayMac);
-        if (saved is not null && (saved.ProjectName != ProjectName || saved.Devices.Count != 1 ||
-            !saved.Devices[0].IsEnabled || saved.Devices[0].DeviceIndex != 0 ||
-            !string.Equals(saved.Devices[0].DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase) ||
-            !HasDisplayDimension(saved.Devices[0], "Columns", "20") ||
-            !HasDisplayDimension(saved.Devices[0], "Rows", "4")))
-            throw new InvalidOperationException($"Virtual controller {DisplayMac} already has a different configuration; it will not be overwritten.");
-        if (known is not null && (saved is null || known.ProjectName != ProjectName || known.FirmwareVersion != "virtual"))
-            throw new InvalidOperationException($"MAC address {DisplayMac} is already used by another controller or has no matching saved demo configuration.");
-        if (manager.IsStarted(DisplayMac) && saved is null)
-            throw new InvalidOperationException($"Controller {DisplayMac} is already running without a matching demo configuration.");
-    }
-
     private static bool HasDisplayDimension(ConnectedDevice device, string name, string expected) =>
         string.Equals(device.PropertyValues?.FirstOrDefault(property => string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))?.Value,
             expected, StringComparison.Ordinal);
 
-    private async Task EnsureDefinitionAsync()
+    private async Task EnsureDefinitionAsync(Func<string, Task<bool>>? confirmOverwrite)
     {
-        if (await store.GetAsync(DisplayMac) is not null) return;
+        var saved = await store.GetAsync(DisplayMac);
+        var known = await controllers.GetMicrocontroller(DisplayMac);
+        bool conflict = saved is not null && (saved.ProjectName != ProjectName || saved.Devices.Count != 1 ||
+            !saved.Devices[0].IsEnabled || saved.Devices[0].DeviceIndex != 0 ||
+            !string.Equals(saved.Devices[0].DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase) ||
+            !HasDisplayDimension(saved.Devices[0], "Columns", "20") || !HasDisplayDimension(saved.Devices[0], "Rows", "4"));
+        conflict |= known is not null && (saved is null || known.ProjectName != ProjectName || known.FirmwareVersion != "virtual");
+        conflict |= manager.IsStarted(DisplayMac) && saved is null;
         var device = ConnectedDevices.FromLcd160x();
         device.DeviceIndex = 0;
-        await store.SaveAsync(new VirtualEsp32Definition
+        if (conflict)
         {
-            MacAddress = DisplayMac,
-            ProjectName = ProjectName,
-            Devices = new List<ConnectedDevice> { device }
-        });
+            await DemoConflictResolution.ConfirmAsync(confirmOverwrite, $"Controller {DisplayMac} conflicts with the demo (saved project: {saved?.ProjectName ?? "none"}; registered project: {known?.ProjectName ?? "none"}; firmware: {known?.FirmwareVersion ?? "unknown"}). Replace its saved and registered configuration with the virtual LCD demo controller? A running virtual controller will be stopped. If this MAC belongs to physical hardware, disconnect it to avoid an address collision.");
+            await DemoConflictResolution.ReplaceControllerAsync(DisplayMac, ProjectName, data.NamespaceName, new List<ConnectedDevice> { device }, known, store, manager, controllers);
+        }
+        else if (saved is null)
+            await store.SaveAsync(new VirtualEsp32Definition { MacAddress = DisplayMac, ProjectName = ProjectName, Devices = new List<ConnectedDevice> { device } });
     }
 }

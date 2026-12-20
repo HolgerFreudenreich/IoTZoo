@@ -49,8 +49,12 @@ public partial class VirtualEsp32Demo1 : PageBase, IDisposable
         settingUp = true;
         try
         {
-            await Setup.SetUpAsync();
+            await Setup.SetUpAsync(ConfirmDemoOverwriteAsync);
             Snackbar.Add("Virtual ESP32 Demo1 is ready. Enable buzzer audio and press the button.", Severity.Success);
+        }
+        catch (OperationCanceledException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Info);
         }
         catch (Exception exception)
         {

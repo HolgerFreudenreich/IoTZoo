@@ -13,6 +13,7 @@
 using System.Globalization;
 using DataAccess.Services;
 using Domain.Pocos;
+using IotZoo.Components;
 
 namespace IotZoo.Services;
 
@@ -35,6 +36,8 @@ public static class VirtualEsp32Topics
     public static string ButtonCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/pushed_counter";
 
     public static string ButtonSetCounter(string baseTopic, int deviceIndex) => $"{baseTopic}/button/{deviceIndex}/set_counter";
+
+    public static string KeypadKey(string baseTopic, int deviceIndex, char key) => $"{baseTopic}/button_matrix/{deviceIndex}/button/{key}";
 
     public static string RotaryValue(string baseTopic, int deviceIndex) => $"{baseTopic}/rotary_encoder/{deviceIndex}/value";
 
@@ -108,6 +111,18 @@ public static class VirtualEsp32Topics
         {
             topics.Add(new KnownTopic { Topic = ButtonCounter(baseTopic, index), Description = $"Button {index} was pushed x times.", MessageDirection = MessageDirection.Inbound });
             topics.Add(new KnownTopic { Topic = ButtonSetCounter(baseTopic, index), Description = $"Reset push counter for button {index}.", MessageDirection = MessageDirection.Outbound });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "Keypad 4x4", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            foreach (char key in ButtonMatrixTopics.Keys)
+            {
+                string topic = KeypadKey(baseTopic, index, key);
+                topics.Add(new KnownTopic { Topic = topic, Description = $"Key {key} state.", MessageDirection = MessageDirection.Inbound });
+                foreach (string name in new[] { "pressed", "hold", "released" })
+                    topics.Add(new KnownTopic { Topic = $"{topic}/{name}", Description = $"Key {key} {name}; payload is milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
+            }
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                      string.Equals(device.DeviceType, "HW-040", StringComparison.OrdinalIgnoreCase))

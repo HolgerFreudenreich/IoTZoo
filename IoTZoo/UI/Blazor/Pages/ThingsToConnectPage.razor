@@ -132,25 +132,26 @@
 <br />
 <br />
 <MudText Typo="Typo.h6">4x4 Button Matrix</MudText>
+<MudText>Choose any one of the per-key topics below as a dashboard topic and select ButtonMatrix to display the complete keypad. The dashboard subscribes to the status and event topics for all 16 keys.</MudText>
 <br />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>"
+                     Topic="/button_matrix/<index>/button/<button_char>"
                      Description="Status of button <button_char> has changed. Payload: PRESSED | HOLD | RELEASED"
                      ExamplePayload="PRESSED">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/pressed"
+                     Topic="/button_matrix/<index>/button/<button_char>/pressed"
                      Description="Button <button_char> has been pressed. Payload: Millis() of the ESP32."
                      ExamplePayload="343231">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/hold"
+                     Topic="/button_matrix/<index>/button/<button_char>/hold"
                      Description="Button <button_char> has been held. Payload: Millis() of the ESP32."
                      ExamplePayload="344231">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/released"
+                     Topic="/button_matrix/<index>/button/<button_char>/released"
                      Description="Button <button_char> was released. Payload: Millis() of the ESP32."
                      ExamplePayload="345231">
 </KnownTopicComponent>
@@ -287,6 +288,7 @@
                      Topic="/traffic_light/<index>"
                      Description="Payload: To turn red led on (and green and yellow off): r, 2, red.">
 </KnownTopicComponent>
+<MudText>The RgbTrafficLight component displays the three-LED module. Set Payload directly or subscribe with Topic to &lt;Namespace&gt;/&lt;Project&gt;/&lt;BoardType&gt;/&lt;MacAddress&gt;/traffic_light/&lt;index&gt;. Commands are case-insensitive; initially all LEDs are off, and each valid command lights only the selected LED. Invalid payloads leave the previous state unchanged. The wiring preview shows an unlit module; connect its common cathode to ground according to the actual module pinout.</MudText>
 <br />
 <br />
 <MudDivider />
@@ -380,15 +382,16 @@
 <MudDivider />
 <br />
 <br />
-<MudText Typo="Typo.h6">KY-25 Reed contact</MudText>
+<MudText Typo="Typo.h6">KY-025 Reed contact</MudText>
+<MudText>The ReedContact display uses the firmware RPM topic to light its green indicator while RPM is above zero. The firmware publishes RPM as zero after three seconds without a reed-switch pulse. The dashboard subscribes to RPM and counter topics together so either can drive the component.</MudText>
 <br />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/read_contact/<device index>/counter"
+                     Topic="/reed_contact/&lt;device index&gt;/counter"
                      ExamplePayload="7154">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/read_contact/<device index>/rpm"
+                     Topic="/reed_contact/&lt;device index&gt;/rpm"
                      ExamplePayload="74">
 </KnownTopicComponent>
 <br />

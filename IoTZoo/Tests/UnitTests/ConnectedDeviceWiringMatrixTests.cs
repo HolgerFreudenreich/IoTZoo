@@ -72,6 +72,43 @@ public class ConnectedDeviceWiringMatrixTests
     }
 
     [Fact]
+    public async Task TrafficLightPreviewIsUnlitAndKeepsConfiguredWiring()
+    {
+        var light = ConnectedDevices.FromLedTrafficLights();
+        light.DeviceIndex = 2;
+        string html = await RenderAsync(light);
+        var root = XElement.Parse(html);
+        var preview = Assert.Single(root.Descendants(), element => element.Name.LocalName == "svg" && (string?)element.Attribute("aria-label") == "LEDS Traffic Light #2");
+        var lamps = preview.Descendants().Where(element => (string?)element.Attribute("class") == "traffic-light-lamp").ToArray();
+        Assert.Equal(3, lamps.Length);
+        Assert.All(lamps, lamp => Assert.Equal("false", (string?)lamp.Attribute("data-lit")));
+        var wiring = GetWiringSvg(html);
+        Assert.Contains("GPIO 13 · R", wiring.Value);
+        Assert.Contains("GPIO 12 · Y", wiring.Value);
+        Assert.Contains("GPIO 14 · G", wiring.Value);
+    }
+
+    [Fact]
+    public async Task ButtonMatrixPreviewShowsSixteenKeysAndConfiguredPins()
+    {
+        var matrix = ConnectedDevices.FromKeypad4x4();
+        matrix.DeviceIndex = 1;
+        string html = await RenderAsync(matrix);
+        var root = XElement.Parse(html);
+        var preview = Assert.Single(root.Descendants(), element => element.Name.LocalName == "svg" && (string?)element.Attribute("aria-label") == "Keypad 4x4 #1");
+        Assert.Equal(16, preview.Descendants().Count(element => (string?)element.Attribute("class") == "button-matrix-key"));
+        var wiring = GetWiringSvg(html);
+        Assert.Contains("GPIO 13 · C4", wiring.Value);
+        Assert.Contains("GPIO 12 · C3", wiring.Value);
+        Assert.Contains("GPIO 14 · C2", wiring.Value);
+        Assert.Contains("GPIO 27 · C1", wiring.Value);
+        Assert.Contains("GPIO 26 · R1", wiring.Value);
+        Assert.Contains("GPIO 25 · R2", wiring.Value);
+        Assert.Contains("GPIO 33 · R3", wiring.Value);
+        Assert.Contains("GPIO 32 · R4", wiring.Value);
+    }
+
+    [Fact]
     public async Task DemoButtonAndBuzzerShowOnlyAssignedGpioConnections()
     {
         var button = ConnectedDevices.FromButton();

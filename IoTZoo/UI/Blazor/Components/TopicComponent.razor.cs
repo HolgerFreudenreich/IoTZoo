@@ -76,6 +76,15 @@ public partial class TopicComponent : ComponentBase
     [Parameter]
     public DateTime? ToggleCommandReceipt { get; set; }
 
+    [Parameter]
+    public IReadOnlyDictionary<string, string> ButtonMatrixMessages { get; set; } = new Dictionary<string, string>();
+
+    [Parameter]
+    public IReadOnlyDictionary<string, DateTime> ButtonMatrixMessageReceipts { get; set; } = new Dictionary<string, DateTime>();
+
+    [Parameter]
+    public IReadOnlyDictionary<string, string> ReedContactMessages { get; set; } = new Dictionary<string, string>();
+
     private string? lastLcdPayload;
     private DateTime? lastLcdTimestamp;
     private string? lcdTopic;

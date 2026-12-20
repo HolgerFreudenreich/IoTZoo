@@ -63,6 +63,8 @@ public class DashboardOverviewPageBase : MqttPageBase
 
    private HashSet<string> lcdBacklightTopics = new(StringComparer.Ordinal);
    private HashSet<string> toggleCommandTopics = new(StringComparer.Ordinal);
+   private HashSet<string> buttonMatrixTopics = new(StringComparer.Ordinal);
+   private HashSet<string> reedContactTopics = new(StringComparer.Ordinal);
 
    public Dictionary<string, string> Messages { get; } = new();
 
@@ -131,7 +133,30 @@ public class DashboardOverviewPageBase : MqttPageBase
             .Where(topic => topic is not null)
             .Select(topic => topic!)
             .ToHashSet(StringComparer.Ordinal);
+         buttonMatrixTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
+            .Where(item => item.Value == TopicDisplayType.ButtonMatrix)
+            .SelectMany(item => ButtonMatrixTopics.GetRelatedTopics(item.Key))
+            .ToHashSet(StringComparer.Ordinal);
+         reedContactTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
+            .Where(item => item.Value == TopicDisplayType.ReedContact)
+            .SelectMany(item => ReedContactTopics.GetRelatedTopics(item.Key))
+            .ToHashSet(StringComparer.Ordinal);
          foreach (var topic in Topics)
+         {
+            if (lastPayloads.TryGetValue(topic, out var knownTopic))
+            {
+               Messages[topic] = knownTopic.LastPayload ?? string.Empty;
+               if (knownTopic.PayloadUpdatedAt is DateTime payloadUpdatedAt)
+               {
+                  MessageReceipts[topic] = payloadUpdatedAt;
+               }
+            }
+            else
+            {
+               Messages.TryAdd(topic, string.Empty);
+            }
+         }
+         foreach (var topic in buttonMatrixTopics.Concat(reedContactTopics))
          {
             if (lastPayloads.TryGetValue(topic, out var knownTopic))
             {
@@ -148,7 +173,7 @@ public class DashboardOverviewPageBase : MqttPageBase
          }
          if (MqttClient?.IsConnected == true)
          {
-            foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
+            foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Concat(buttonMatrixTopics).Concat(reedContactTopics).Distinct())
             {
                await MqttClient.SubscribeAsync(topic);
             }
@@ -400,7 +425,7 @@ public class DashboardOverviewPageBase : MqttPageBase
    {
       await base.Client_Connected(arg);
 
-      foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
+      foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Concat(buttonMatrixTopics).Concat(reedContactTopics).Distinct())
       {
          await MqttClient.SubscribeAsync(topic);
       }
@@ -411,7 +436,7 @@ public class DashboardOverviewPageBase : MqttPageBase
       await base.Client_ApplicationMessageReceivedAsync(arg);
 
       string topic = arg.ApplicationMessage.Topic;
-      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic) && !toggleCommandTopics.Contains(topic))
+      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic) && !toggleCommandTopics.Contains(topic) && !buttonMatrixTopics.Contains(topic) && !reedContactTopics.Contains(topic))
       {
          return;
       }

@@ -166,6 +166,16 @@ public class VirtualEsp32SimulatorPageBase : PageBase, IDisposable
         }
     }
 
+    protected async Task PressKeypadAsync(VirtualEsp32SimulatorService instance, int deviceIndex, char key)
+    {
+        try { await instance.PressKeypadAsync(deviceIndex, key); }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not press key {Key} on keypad {DeviceIndex}.", key, deviceIndex);
+            Snackbar.Add(exception.GetBaseException().Message, Severity.Error);
+        }
+    }
+
     protected async Task RotateEncoderAsync(VirtualEsp32SimulatorService instance, int deviceIndex, int direction)
     {
         try { await instance.RotateEncoderAsync(deviceIndex, direction); }

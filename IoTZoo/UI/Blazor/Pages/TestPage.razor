@@ -55,6 +55,33 @@
 <br />
 <RgbLedPanel NumberOfLedsPerColumn="8" NumberOfLedsPerRow="8" Payload="@RgbPanelPayload" />
 <br />
+<MudPaper Elevation="3" Class="pa-4 mt-4">
+   <MudText Typo="Typo.h6">RGB Traffic Light Test</MudText>
+   <MudText Typo="Typo.body2">Local test only; no MQTT messages are published.</MudText>
+   <RgbTrafficLight Payload="@TrafficLightPayload" />
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => TrafficLightPayload = "red")'>Red</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => TrafficLightPayload = "yellow")'>Yellow</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => TrafficLightPayload = "green")'>Green</MudButton>
+</MudPaper>
+<br />
+<MudPaper Elevation="3" Class="pa-4 mt-4">
+   <MudText Typo="Typo.h6">4x4 Button Matrix Test</MudText>
+   <MudText Typo="Typo.body2">Local test only; no MQTT messages are published.</MudText>
+   <ButtonMatrix Topic="@MatrixTestTopic" Label="Test keypad" Messages="@MatrixTestMessages" MessageReceipts="@MatrixTestMessageReceipts" />
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => SimulateMatrixKey("7", "PRESSED"))'>S1 Pressed</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => SimulateMatrixKey("7", "HOLD"))'>S1 Hold</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick='@(() => SimulateMatrixKey("7", "RELEASED"))'>S1 Released</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ClearMatrixTest">Clear</MudButton>
+</MudPaper>
+<br />
+<MudPaper Elevation="3" Class="pa-4 mt-4">
+   <MudText Typo="Typo.h6">KY-025 Reed Contact Test</MudText>
+   <MudText Typo="Typo.body2">Local test only; no MQTT messages are published. The buttons control the magnetic field and green LED.</MudText>
+   <ReedContact Topic="@ReedTestTopic" Payload="@ReedTestRpm" Messages="@ReedTestMessages" Label="Test KY-025" MagneticFieldOverride="@ReedTestFieldPresent" />
+   <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="@(() => SetReedTestField(true))">Magnetic field present</MudButton>
+   <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="@(() => SetReedTestField(false))">No magnetic field</MudButton>
+</MudPaper>
+<br />
 <TM1637_4Display Value="1.234" LeadingZeros="true" />
 <TM1637_4Display Value="1234" LeadingZeros="true" />
 <TM1637_4Display Value="12:34" />

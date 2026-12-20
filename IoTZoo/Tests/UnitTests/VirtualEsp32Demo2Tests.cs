@@ -122,7 +122,12 @@ public class VirtualEsp32Demo2Tests
             await mqtt.Connect("127.0.0.1", port, "labor/picea/#");
             Assert.True(mqtt.Client.IsConnected);
             var setup = new VirtualEsp32Demo2Setup(projects.Object, rules.Object, controllers.Object, data.Object, mqtt, store, manager);
+            project = new Project { ProjectId = 42, ProjectName = VirtualEsp32Demo2Setup.ProjectName, Description = "Existing description" };
             await setup.SetUpAsync();
+            Assert.Same(project, data.Object.SelectedProject);
+            Assert.Equal("Existing description", project.Description);
+            projects.Verify(x => x.Insert(It.IsAny<Project>()), Times.Never);
+            projects.Verify(x => x.Update(It.IsAny<Project>()), Times.Never);
             string actual = await displayUpdated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             using var document = JsonDocument.Parse(actual);
             var commands = document.RootElement.EnumerateArray().ToArray();

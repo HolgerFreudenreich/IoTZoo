@@ -7,7 +7,7 @@
 <MudText>A button on the first virtual ESP32 triggers a KY-006 buzzer on a second virtual ESP32 through an IoTZoo rule and MQTT. No physical hardware is required.</MudText>
 <MudAlert Severity="Severity.Info" Class="my-3">Configure an MQTT broker and namespace in Settings and connect IoTZoo before starting. Keep this page open and click Enable audio on the buzzer to hear it.</MudAlert>
 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@settingUp" OnClick="SetUpAsync">Set up / start demo</MudButton>
-<MudText Typo="Typo.body2">This creates the project, two saved controllers and the rule below. Existing unrelated configurations are not overwritten. Press the button again to start the saved demo controllers if they were stopped.</MudText>
+<MudText Typo="Typo.body2">This creates or reuses the project, two saved controllers and the rule below. Conflicting configurations are replaced only after confirmation; earlier approved changes remain if a later conflict is declined. Press the button again to start stopped demo controllers.</MudText>
 
 <MudText Typo="Typo.h5" Class="mt-5">Live visualization</MudText>
 <MudText>Click the button on ESP32 1. The counter message triggers the rule, which sends the beep sequence to ESP32 2.</MudText>

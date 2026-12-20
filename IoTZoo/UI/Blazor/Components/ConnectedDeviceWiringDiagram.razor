@@ -17,7 +17,11 @@
       {
          <MudText Typo="Typo.body2" Class="mb-2">Demo2 example wiring: the dashed 3V3 connection is suitable only for LCDs and I²C backpacks rated for 3.3 V. Check the module's supply and pinout. For a 5 V module, use a suitable 5 V supply and bidirectional I²C level shifting; ESP32 GPIOs are not 5 V tolerant.</MudText>
       }
-      @if (!ShowDemo1PowerWiring && !ShowDemo2PowerWiring)
+      @if (ShowDemo3PowerWiring)
+      {
+         <MudText Typo="Typo.body2" Class="mb-2">Demo3 example wiring: the clear button connects GPIO to ground using an internal pull-up; the passive keypad uses the eight shown row and column wires. The dashed LCD supply is only for a 3.3 V-compatible LCD and I²C backpack; 5 V modules require a suitable supply and bidirectional level shifting. Check each module's pinout; ESP32 GPIOs are not 5 V tolerant.</MudText>
+      }
+      @if (!ShowDemo1PowerWiring && !ShowDemo2PowerWiring && !ShowDemo3PowerWiring)
       {
          <MudText Typo="Typo.body2" Class="mb-2">Configured GPIO connections are shown between the ESP32 and each device. Power and ground wiring is not inferred from the device configuration.</MudText>
       }
@@ -93,6 +97,12 @@
                         case "Button":
                            <ToggleButton Topic="@GetButtonTopic(device)" Message="0" Label="@GetDeviceLabel(device)" Disabled="true" />
                            break;
+                        case "Keypad 4x4":
+                           <ButtonMatrix Label="@GetDeviceLabel(device)" Width="340" Height="308" />
+                           break;
+                        case "Reed-Contact":
+                           <ReedContact Label="@GetDeviceLabel(device)" Width="190" Height="365" />
+                           break;
                         case "Switch":
                            <SwitchButton Label="@GetDeviceLabel(device)" Disabled="true" />
                            break;
@@ -101,6 +111,9 @@
                            break;
                         case "HW-040":
                            <RotaryEncoder Label="@GetDeviceLabel(device)" Disabled="true" />
+                           break;
+                        case "LEDS Traffic Light":
+                           <RgbTrafficLight Label="@GetDeviceLabel(device)" Width="60" />
                            break;
                         case "PixelMatrix":
                            @if (TryGetMatrixDimensions(device, out int rows, out int columns))

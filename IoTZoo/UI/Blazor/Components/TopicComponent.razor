@@ -24,6 +24,26 @@
                        <ToggleButton Topic="@Topic" Message="@Message" DateOfReceipt="@DateOfReceipt" CommandMessage="@ToggleCommandMessage" CommandDateOfReceipt="@ToggleCommandReceipt" />
                    }
                    break;
+               case TopicDisplayType.ButtonMatrix:
+                   @if (!ButtonMatrixTopics.TryGetMatrixPrefix(Topic, out _))
+                   {
+                       <MudText Color="Color.Error">Select a button_matrix/&lt;index&gt;/button/&lt;key&gt; topic for ButtonMatrix.</MudText>
+                   }
+                   else
+                   {
+                       <ButtonMatrix Topic="@Topic" Label="@DisplayName" Messages="@ButtonMatrixMessages" MessageReceipts="@ButtonMatrixMessageReceipts" />
+                   }
+                   break;
+               case TopicDisplayType.ReedContact:
+                   @if (!ReedContactTopics.TryGetDevicePrefix(Topic, out _))
+                   {
+                       <MudText Color="Color.Error">Select a reed_contact/&lt;index&gt;/rpm or counter topic for ReedContact.</MudText>
+                   }
+                   else
+                   {
+                       <ReedContact Topic="@Topic" Payload="@Message" Messages="@ReedContactMessages" Label="@DisplayName" FontSize="@FontSize" />
+                   }
+                   break;
                case TopicDisplayType.Tm1637_4:
                    @if (Message.Length == 0 && DateOfReceipt == null)
                    {

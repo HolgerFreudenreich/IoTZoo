@@ -79,10 +79,6 @@ public class VirtualEsp32Demo1Tests
             await mqtt.Connect("127.0.0.1", port, $"labor/{VirtualEsp32Demo1Setup.ProjectName}/{VirtualEsp32Demo1Setup.SourceTopic}");
             Assert.True(mqtt.Client.IsConnected);
             var setup = new VirtualEsp32Demo1Setup(projects.Object, rules.Object, controllers.Object, transfer.Object, mqtt, store, manager);
-            project = new Project { ProjectName = VirtualEsp32Demo1Setup.ProjectName, Description = "Unrelated project" };
-            await Assert.ThrowsAsync<InvalidOperationException>(setup.SetUpAsync);
-            Assert.Empty(await store.GetAllAsync());
-            project = null;
             controllers.Setup(x => x.GetMicrocontroller(VirtualEsp32Demo1Setup.ButtonMac)).ReturnsAsync(new KnownMicrocontroller
             {
                 ProjectName = VirtualEsp32Demo1Setup.ProjectName, FirmwareVersion = "virtual"
@@ -91,7 +87,10 @@ public class VirtualEsp32Demo1Tests
             Assert.Empty(await store.GetAllAsync());
             controllers.Setup(x => x.GetMicrocontroller(VirtualEsp32Demo1Setup.ButtonMac)).ReturnsAsync((KnownMicrocontroller?)null);
             await setup.SetUpAsync();
+            project!.Description = "Existing description";
             await setup.SetUpAsync();
+            Assert.Equal("Existing description", project.Description);
+            projects.Verify(x => x.Update(It.IsAny<Project>()), Times.Never);
             Assert.Equal(2, manager.Instances.Count);
             var definitions = await store.GetAllAsync();
             Assert.Equal(2, definitions.Count);

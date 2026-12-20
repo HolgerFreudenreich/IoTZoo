@@ -22,9 +22,11 @@ namespace IotZoo
     {
       protected:
         uint8_t       pin;
-        uint16_t      counter;
+        volatile uint16_t counter;
         uint16_t      counterOld;
-        unsigned long lastPressedMillis;
+        unsigned long lastPressedMillis = 0;
+        bool          hasPressed = false;
+        bool          pressed = false;
         String        topicButtonPushedCounter;
         String        topicButtonSetCounter;
 
@@ -36,23 +38,25 @@ namespace IotZoo
         /// @brief interrupt is triggered.
         void IRAM_ATTR onInterruptTriggered()
         {
-            // We do not know which of the buttons is pushed (the interrupt method is static and has no
-            // parameters). so we have to read the button state and increment the counter of all pushed
-            // buttons.
-            if (millis() - lastPressedMillis > 50) // debounce
+            // The shared interrupt callback checks each button; count only its own press transition.
+            bool isPressed = digitalRead(pin) == LOW;
+            if (isPressed && !pressed)
             {
-                if (digitalRead(pin) == LOW)
+                unsigned long now = millis();
+                if (!hasPressed || now - lastPressedMillis > 50)
                 {
                     counter++;
+                    lastPressedMillis = now;
+                    hasPressed = true;
                 }
             }
-            lastPressedMillis = millis();
+            pressed = isPressed;
         }
 
         void setup(void (*ISR_callback)(void))
         {
             Serial.println("attach interrupt for Button with deviceIndex " + String(deviceIndex) + ", pin: " + String(pin));
-            attachInterrupt(pin, ISR_callback, RISING);
+            attachInterrupt(pin, ISR_callback, CHANGE);
         }
 
         /// @brief Let the user know what the device can do.
