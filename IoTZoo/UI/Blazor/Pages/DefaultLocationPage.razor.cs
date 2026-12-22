@@ -75,7 +75,10 @@ public class DefaultLocationPageBase : PageBase
 
     protected double DayLengthHours { get; set; }
 
-    public List<ChartSeries<double>> Series = new();
+    public List<ChartSeries<double>> Series = new()
+    {
+        new ChartSeries<double> { Name = "Hours with daylight" }
+    };
     private double latitude;
     private double longitude;
 
@@ -89,14 +92,6 @@ public class DefaultLocationPageBase : PageBase
             Longitude = await SettingsService.GetSettingDouble(SettingCategory.Location, SettingKey.Longitude);
 
             CalculateSunriseAndSunsetForTheYear(Latitude, Longitude);
-
-            Series.Add(new ChartSeries<double>()
-            {
-                Name = "Hours with daylight",
-                Data = dayLengthInHoursList.ToArray(),
-              
-            });
-
             CalculateSunriseAndSunset(Latitude, Longitude);
             base.OnInitialized();
         }

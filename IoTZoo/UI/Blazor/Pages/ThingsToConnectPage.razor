@@ -12,6 +12,7 @@
 <MudText Typo="Typo.h6">Button</MudText>
 <br />
 <MudText>The current ESP32 firmware uses <code>/button/&lt;index&gt;/pushed_counter</code> and <code>/button/&lt;index&gt;/set_counter</code>. The dashboard ToggleButton also supports the topic names shown below.</MudText>
+<ToggleButton Label="Virtual Button" Message="0" Disabled="true" />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic="/button/<index>/push_counter"
                      Description="Button with <index> was pushed."
@@ -38,6 +39,7 @@
 <MudText Typo="Typo.h6">Switch</MudText>
 <br />
 <MudText>The virtual ESP32 supports configured switches. Each change publishes an event to the corresponding topic with milliseconds since simulator startup; these topics are not commands.</MudText>
+<SwitchButton Label="Virtual Switch" Disabled="true" />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic="/switch/<index>/on"
                      Description="Switch with <index> was turned on."
@@ -109,6 +111,7 @@
 <br />
 <MudText Typo="Typo.h6">HW-040 Rotary Encoder</MudText>
 <br />
+<RotaryEncoder Label="Virtual HW-040" Value="0" Disabled="true" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
                      Topic="/rotary_encoder/<index>/value"
@@ -132,25 +135,27 @@
 <br />
 <br />
 <MudText Typo="Typo.h6">4x4 Button Matrix</MudText>
+<MudText>Choose any one of the per-key topics below as a dashboard topic and select ButtonMatrix to display the complete keypad. The dashboard subscribes to the status and event topics for all 16 keys.</MudText>
+<ButtonMatrix Label="Virtual 4x4 Button Matrix" Disabled="true" />
 <br />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>"
+                     Topic="/button_matrix/<index>/button/<button_char>"
                      Description="Status of button <button_char> has changed. Payload: PRESSED | HOLD | RELEASED"
                      ExamplePayload="PRESSED">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/pressed"
+                     Topic="/button_matrix/<index>/button/<button_char>/pressed"
                      Description="Button <button_char> has been pressed. Payload: Millis() of the ESP32."
                      ExamplePayload="343231">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/hold"
+                     Topic="/button_matrix/<index>/button/<button_char>/hold"
                      Description="Button <button_char> has been held. Payload: Millis() of the ESP32."
                      ExamplePayload="344231">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/button_matrix/<index>/toggle_button/<button_char>/released"
+                     Topic="/button_matrix/<index>/button/<button_char>/released"
                      Description="Button <button_char> was released. Payload: Millis() of the ESP32."
                      ExamplePayload="345231">
 </KnownTopicComponent>
@@ -161,6 +166,7 @@
 <br />
 <MudText Typo="Typo.h6">TM1637 4-digit display</MudText>
 <br />
+<TM1637_4Display Value="1234" Label="Virtual TM1637 4-digit display" Width="420" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/tm1637_4/<display index>/number"
@@ -183,6 +189,7 @@
 <br />
 <MudText Typo="Typo.h6">TM1637 6-digit display</MudText>
 <br />
+<TM1637_6Display Value="123456" Label="Virtual TM1637 6-digit display" Width="420" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/tm1637_6/<display index>/number"
@@ -205,6 +212,8 @@
 <br />
 <MudText Typo="Typo.h6">SSD1306 OLED display</MudText>
 <br />
+<OledSsd1306 Label="Virtual SSD1306 OLED" Width="360"
+             Lines="@(new[] { "IoT Zoo", "Temperature: 22.1 C", "Humidity: 48 %" })" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/oled/<display index>/line/0/text"
@@ -248,6 +257,7 @@
 <br />
 <MudText Typo="Typo.h6">LCD1602, LCD1604, LCD2002, LCD2004 display</MudText>
 <br />
+<Lcd2004Display Value="IoT Zoo" Label="Virtual LCD2004" Width="420" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/lcd160x/<display index>"
@@ -274,6 +284,7 @@
 <br />
 <MudText Typo="Typo.h6">LEDS (RED, YELLOW, GREEN)</MudText>
 <br />
+<RgbTrafficLight Label="Virtual RGB traffic light" Payload="green" Width="65" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/traffic_light/<index>"
@@ -287,6 +298,7 @@
                      Topic="/traffic_light/<index>"
                      Description="Payload: To turn red led on (and green and yellow off): r, 2, red.">
 </KnownTopicComponent>
+<MudText>The RgbTrafficLight component displays the three-LED module. Set Payload directly or subscribe with Topic to &lt;Namespace&gt;/&lt;Project&gt;/&lt;BoardType&gt;/&lt;MacAddress&gt;/traffic_light/&lt;index&gt;. Commands are case-insensitive; initially all LEDs are off, and each valid command lights only the selected LED. Invalid payloads leave the previous state unchanged. The wiring preview shows an unlit module; connect its common cathode to ground according to the actual module pinout.</MudText>
 <br />
 <br />
 <MudDivider />
@@ -294,6 +306,7 @@
 <br />
 <MudText Typo="Typo.h6">NEO Pixel WS2812</MudText>
 <br />
+<RgbLedPanel Label="Virtual NEO Pixel" NumberOfLedsPerColumn="1" NumberOfLedsPerRow="8" Width="320" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/neo/<display index>/setPixelColor"
@@ -311,6 +324,7 @@
 <br />
 <MudText Typo="Typo.h6">MAX7219 dot matrix display</MudText>
 <br />
+<Max7219Matrix Label="Virtual MAX7219 8x8 dot matrix" SetPointPayload="{&quot;row&quot;:2,&quot;col&quot;:3,&quot;on&quot;:true}" NumberOfDisplays="1" Width="320" />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Outbound"
                      Topic="/max7219/<display index>/setPoint"
@@ -380,15 +394,17 @@
 <MudDivider />
 <br />
 <br />
-<MudText Typo="Typo.h6">KY-25 Reed contact</MudText>
+<MudText Typo="Typo.h6">KY-025 Reed contact</MudText>
+<MudText>The ReedContact display uses the firmware RPM topic to light its green indicator while RPM is above zero. The firmware publishes RPM as zero after three seconds without a reed-switch pulse. The dashboard subscribes to RPM and counter topics together so either can drive the component.</MudText>
+<ReedContact Label="Virtual KY-025 Reed contact" MagneticFieldOverride="true" Width="190" Height="365" />
 <br />
 <br />
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/read_contact/<device index>/counter"
+                     Topic="/reed_contact/&lt;device index&gt;/counter"
                      ExamplePayload="7154">
 </KnownTopicComponent>
 <KnownTopicComponent MessageDirection="MessageDirection.Inbound"
-                     Topic="/read_contact/<device index>/rpm"
+                     Topic="/reed_contact/&lt;device index&gt;/rpm"
                      ExamplePayload="74">
 </KnownTopicComponent>
 <br />

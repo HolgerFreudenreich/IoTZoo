@@ -95,6 +95,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public string GetButtonSetCounterTopic(int deviceIndex) => VirtualEsp32Topics.ButtonSetCounter(baseTopic, deviceIndex);
 
+    public string GetKeypadKeyTopic(int deviceIndex, char key) => VirtualEsp32Topics.KeypadKey(baseTopic, deviceIndex, key);
+
     public string GetRotaryValueTopic(int deviceIndex) => VirtualEsp32Topics.RotaryValue(baseTopic, deviceIndex);
     public string GetRotarySetValueTopic(int deviceIndex) => VirtualEsp32Topics.RotarySetValue(baseTopic, deviceIndex);
     public string GetRotaryButtonPressedTopic(int deviceIndex) => VirtualEsp32Topics.RotaryButtonPressed(baseTopic, deviceIndex);
@@ -120,6 +122,10 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public IReadOnlyList<int> BuzzerIndexes => connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
             string.Equals(device.DeviceType, "BUZZER", StringComparison.OrdinalIgnoreCase))
+        .Select(device => device.DeviceIndex!.Value).Distinct().Order().ToArray();
+
+    public IReadOnlyList<int> KeypadIndexes => connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+            string.Equals(device.DeviceType, "Keypad 4x4", StringComparison.OrdinalIgnoreCase))
         .Select(device => device.DeviceIndex!.Value).Distinct().Order().ToArray();
 
     public IReadOnlyDictionary<int, bool> SwitchStates
@@ -601,6 +607,25 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
     }
 
+    public async Task PressKeypadAsync(int deviceIndex, char key)
+    {
+        if (!ButtonMatrixTopics.Keys.Contains(key)) throw new ArgumentOutOfRangeException(nameof(key));
+        await lifecycleGate.WaitAsync();
+        try
+        {
+            if (!IsRunning) throw new InvalidOperationException("The virtual ESP32 is not connected to the MQTT broker.");
+            if (!connectedDevices.Any(device => device.IsEnabled && device.DeviceIndex == deviceIndex &&
+                    string.Equals(device.DeviceType, "Keypad 4x4", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Keypad {deviceIndex} is not configured or enabled.");
+            string topic = GetKeypadKeyTopic(deviceIndex, key);
+            await PublishAsync(topic, "PRESSED");
+            await PublishAsync(topic + "/pressed", unchecked((uint)uptime.ElapsedMilliseconds).ToString(CultureInfo.InvariantCulture));
+            await PublishAsync(topic, "RELEASED");
+            await PublishAsync(topic + "/released", unchecked((uint)uptime.ElapsedMilliseconds).ToString(CultureInfo.InvariantCulture));
+        }
+        finally { lifecycleGate.Release(); }
+    }
+
     public async Task SetSwitchAsync(int deviceIndex, bool isOn)
     {
         await lifecycleGate.WaitAsync();
@@ -814,7 +839,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["OLED_SSD1306"] = true, ["BUTTON"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["OLED_SSD1306"] = true, ["BUTTON"] = true, ["KeyPad"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

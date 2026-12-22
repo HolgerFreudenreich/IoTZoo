@@ -48,8 +48,12 @@ public partial class VirtualEsp32Demo2 : PageBase, IDisposable
         settingUp = true;
         try
         {
-            await Setup.SetUpAsync();
+            await Setup.SetUpAsync(ConfirmDemoOverwriteAsync);
             Snackbar.Add("Virtual ESP32 Demo2 is ready. The weather rule has been triggered to initialize the display.", Severity.Success);
+        }
+        catch (OperationCanceledException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Info);
         }
         catch (Exception exception)
         {

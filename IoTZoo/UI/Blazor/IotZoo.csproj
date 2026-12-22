@@ -27,6 +27,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Pages\ExampleProjects\VirtualEsp32Demo3Calculator.csx" LogicalName="VirtualEsp32Demo3Calculator.csx" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="CSS\site.css" />
     <None Remove="nginx.conf" />
   </ItemGroup>

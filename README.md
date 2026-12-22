@@ -53,6 +53,10 @@ To learn how IoTZoo works, review the included instructions and examples. Open `
 
 ### Docker build
 
+Before transferring files, DeployTool checks the Raspberry Pi for Docker and, if missing, downloads and runs the official Docker installation script with sudo. This requires `curl`, internet access, and a supported operating system; installation changes system packages and services and may leave partial changes if it fails. An existing Docker installation is not modified. DeployTool also checks for the Docker Compose plugin and a running daemon; if either is unavailable, follow the [Docker installation instructions](https://docs.docker.com/engine/install/) for the Pi's operating system and retry. For manual builds, install Docker Engine and Compose first and verify `sudo docker --version`, `sudo docker compose version`, and `sudo docker info`.
+
+After a successful deployment, DeployTool displays the elapsed deployment time in hours, minutes, and seconds. The time excludes the initial input prompts.
+
 Build from a complete repository checkout, including the root `.dockerignore` and both the `IoTZoo` and `Esp32Client` directories. The Compose file uses the repository root as its build context; copying only the `IoTZoo` directory is not sufficient. From the repository root, run:
 
 ```sh
@@ -77,11 +81,11 @@ The USB override exposes the host's `/dev` directory to the container and allows
 
 The Compose deployment includes Caddy as an HTTPS reverse proxy alongside the IoTZoo image. Caddy creates a unique local certificate authority (CA) for each installation and stores its private key and certificates in the `iotzoo_caddy_data` Docker volume. Preserve this volume across container upgrades. For an image-based deployment, distribute the Compose file and `Caddyfile` along with the IoTZoo image; recipients do not need PlatformIO to run the image.
 
-1. In the directory containing `docker-compose.yml`, create a `.env` file containing the hostname or IP address clients will use, for example `IOTZOO_HOST=192.168.1.50`. Use a stable LAN address or a hostname that resolves to the Raspberry Pi on each client. The default is `raspberrypi.local`, which requires working mDNS. Do not include a scheme or port.
+1. In the directory containing `docker-compose.yml`, create a `.env` file containing the hostname or IP address clients will use, for example `IOTZOO_HOST=192.168.1.50`. Use a stable LAN address or a hostname that resolves to the Raspberry Pi on each client. The default is `pi5`, which requires working mDNS or a resolvable Pi hostname. Do not include a scheme or port.
 2. Start both services: `docker compose up -d`. Allow a moment for Caddy to create its CA and server certificate.
 3. On the Raspberry Pi, export **only** the public CA certificate: `docker cp "$(docker compose ps -q iotzoo-https):/data/caddy/pki/authorities/local/root.crt" ./iotzoo-local-ca.crt`. Transfer it to each client over a trusted channel, such as a verified SSH connection. Never distribute the CA private key or the Caddy data volume.
 4. Install the CA certificate in each client's trusted root certificate store. On Windows, inspect the certificate and verify its fingerprint with the administrator first, then run `certutil -user -addstore Root iotzoo-local-ca.crt` in a terminal. Restart Chrome. Trusting a CA allows it to authenticate other sites too; install it only if you trust the administrator and can protect the CA private key. To remove it later, remove the corresponding Caddy Local Authority certificate from the user's Trusted Root Certification Authorities store.
-5. Open `https://<IOTZOO_HOST>:8443/FlashFirmware` in Chrome or Edge on the computer connected to the ESP32. The hostname or IP must exactly match `IOTZOO_HOST`; simply accepting a certificate warning is not a substitute for trusting the CA.
+5. Open `https://<IOTZOO_HOST>:8080/FlashFirmware` in Chrome or Edge on the computer connected to the ESP32. The hostname or IP must exactly match `IOTZOO_HOST`; simply accepting a certificate warning is not a substitute for trusting the CA.
 
 If the host address changes, update `.env` and run `docker compose up -d` again. If the Caddy data volume is lost or replaced, export and trust the new root certificate on every client. Keep the data volume private and back it up securely. The existing HTTP port 8085 remains available for compatibility but is unencrypted and does not support Web Serial over a LAN; use HTTPS for credentials. Do not expose either port to untrusted networks without appropriate access controls.
 

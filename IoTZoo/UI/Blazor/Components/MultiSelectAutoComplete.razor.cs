@@ -42,6 +42,9 @@ public partial class MultiSelectAutoComplete<T> : ComponentBase
     public string Label { get; set; } = string.Empty;
 
     [Parameter]
+    public bool AllowMultipleOccurrences { get; set; }
+
+    [Parameter]
     public bool Required { get; set; }
 
     [Parameter]
@@ -55,20 +58,17 @@ public partial class MultiSelectAutoComplete<T> : ComponentBase
 
     private Task<IEnumerable<T>> SearchWrapper(string value, CancellationToken token) => SearchFunc(value, token);
 
-    private async Task RemoveValue(MudChip<T> chip)
-    {
-        if (chip.Value is null)
-        {
-            return;
-        }
+    private string? GetAutocompleteName(T? value) => value is null ? null : GetNameFunc(value);
 
-        selectedValues.Remove(chip.Value);
+    private async Task RemoveValue(MudChip<int> chip)
+    {
+        selectedValues.RemoveAt(chip.Value);
         await ValuesChanged.InvokeAsync(selectedValues.ToList());
     }
 
     private async Task OnValueChangedAsync(T? value)
     {
-        if (value is null || selectedValues.Any(item => Equals(GetIDFunc(item), GetIDFunc(value))))
+        if (value is null || (!AllowMultipleOccurrences && selectedValues.Any(item => Equals(GetIDFunc(item), GetIDFunc(value)))))
         {
             theValue = default;
             return;
@@ -77,5 +77,6 @@ public partial class MultiSelectAutoComplete<T> : ComponentBase
         selectedValues.Add(value);
         theValue = default;
         await ValuesChanged.InvokeAsync(selectedValues.ToList());
+        await autoComplete.ClearAsync();
     }
 }

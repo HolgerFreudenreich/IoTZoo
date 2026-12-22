@@ -30,11 +30,63 @@ namespace IotZoo.Pages
 
         protected string Expression { get; set; } = string.Empty;
         protected string Payload { get; set; } = string.Empty;
+        protected string? TrafficLightPayload { get; set; }
+        protected const string MatrixTestTopic = "test/button_matrix/0/button/7";
+        protected Dictionary<string, string> MatrixTestMessages { get; } = new(StringComparer.Ordinal);
+        protected Dictionary<string, DateTime> MatrixTestMessageReceipts { get; } = new(StringComparer.Ordinal);
+        protected const string ReedTestTopic = "test/reed_contact/0/rpm";
+        protected string ReedTestRpm { get; private set; } = "0";
+        protected bool ReedTestFieldPresent { get; private set; }
+        protected Dictionary<string, string> ReedTestMessages { get; } = new(StringComparer.Ordinal);
         protected int RotaryValue { get; private set; }
         protected long RotaryPressCount { get; private set; }
 
+        protected void SimulateMatrixKey(string key, string state)
+        {
+            string keyTopic = $"test/button_matrix/0/button/{key}";
+            string eventTopic = $"{keyTopic}/{state.ToLowerInvariant()}";
+            MatrixTestMessages[keyTopic] = state;
+            MatrixTestMessages[eventTopic] = Environment.TickCount64.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            MatrixTestMessageReceipts[eventTopic] = DateTime.UtcNow;
+        }
+
+        protected void ClearMatrixTest()
+        {
+            MatrixTestMessages.Clear();
+            MatrixTestMessageReceipts.Clear();
+        }
+
+        protected void SetReedTestField(bool present)
+        {
+            ReedTestFieldPresent = present;
+            ReedTestRpm = present ? "74" : "0";
+            ReedTestMessages[ReedTestTopic] = ReedTestRpm;
+            ReedTestMessages["test/reed_contact/0/counter"] = "7154";
+        }
+
         protected void RotateEncoder(int direction) => RotaryValue = (int)Math.Clamp((long)RotaryValue + direction, int.MinValue, int.MaxValue);
         protected void PressEncoder() => RotaryPressCount++;
+
+        protected static readonly string[] Max7219HPattern = ["01000010", "01000010", "01000010", "01111110", "01111110", "01000010", "01000010", "01000010"];
+        protected static readonly string[] Max7219IPattern = ["00111100", "00111100", "00011000", "00011000", "00011000", "00011000", "00111100", "00111100"];
+        protected string? Max7219SetPointPayload { get; private set; }
+        protected DateTime? Max7219SetPointTimestamp { get; private set; }
+        protected string Max7219LedColor { get; set; } = "#FF3B24";
+        protected string? Max7219ClearPayload { get; private set; }
+        protected DateTime? Max7219ClearTimestamp { get; private set; }
+
+        protected void SetMax7219TestPoint()
+        {
+            Max7219SetPointPayload = "{\"row\":2,\"col\":3,\"on\":true}";
+            Max7219SetPointTimestamp = DateTime.UtcNow;
+        }
+
+        protected void ClearMax7219Test()
+        {
+            Max7219SetPointPayload = null;
+            Max7219ClearPayload = "{}";
+            Max7219ClearTimestamp = DateTime.UtcNow;
+        }
 
         protected string RgbPanelPayload { get; } = System.Text.Json.JsonSerializer.Serialize(new
         {

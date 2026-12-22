@@ -18,9 +18,9 @@
                     CoerceValue="true"
                     OpenOnFocus="false"
                     Margin="Margin.Dense"
-                    ToStringFunc="@GetNameFunc" />
+                    ToStringFunc="GetAutocompleteName" />
 
-   <MudChipSet AllClosable="true" OnClose="@((MudChip<T> chip) => RemoveValue(chip))">
+   <MudChipSet AllClosable="true" OnClose="@((MudChip<int> chip) => RemoveValue(chip))">
 
       @if (Required && !selectedValues.Any())
       {
@@ -30,14 +30,15 @@
       }
       else
       {
-         @foreach (var val in selectedValues)
+         @for (var index = 0; index < selectedValues.Count; index++)
          {
-            <MudChip T="T"
-                     @key="GetIDFunc(val)"
-                     Value="val"
+            var chipIndex = index;
+            <MudChip T="int"
+                     @key="chipIndex"
+                     Value="chipIndex"
                      Size="Size.Large"
                      Color="Color.Primary">
-               @GetNameFunc(val)
+               @GetNameFunc(selectedValues[chipIndex])
             </MudChip>
          }
       }

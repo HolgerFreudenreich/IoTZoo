@@ -51,6 +51,8 @@ public class DashboardOverviewPageBase : MqttPageBase
 
    public Dictionary<int, IReadOnlyList<string>> DashboardTopics { get; } = new();
 
+   public Dictionary<int, IReadOnlyList<DashboardPageBase.DashboardEntry>> DashboardEntries { get; } = new();
+
    public Dictionary<int, Dictionary<string, TopicDisplayType>> DashboardDisplayTypes { get; } = new();
 
    public Dictionary<int, Dictionary<string, int>> DashboardFontSizes { get; } = new();
@@ -63,6 +65,9 @@ public class DashboardOverviewPageBase : MqttPageBase
 
    private HashSet<string> lcdBacklightTopics = new(StringComparer.Ordinal);
    private HashSet<string> toggleCommandTopics = new(StringComparer.Ordinal);
+   private HashSet<string> buttonMatrixTopics = new(StringComparer.Ordinal);
+   private HashSet<string> reedContactTopics = new(StringComparer.Ordinal);
+   private HashSet<string> max7219Topics = new(StringComparer.Ordinal);
 
    public Dictionary<string, string> Messages { get; } = new();
 
@@ -83,6 +88,7 @@ public class DashboardOverviewPageBase : MqttPageBase
    public async Task LoadDashboardsAsync()
    {
       DashboardTopics.Clear();
+      DashboardEntries.Clear();
       DashboardDisplayTypes.Clear();
       DashboardFontSizes.Clear();
       DashboardGaugeSettings.Clear();
@@ -96,6 +102,7 @@ public class DashboardOverviewPageBase : MqttPageBase
       {
          var dashboardItems = await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId);
          var topics = new List<string>();
+         var entries = new List<DashboardPageBase.DashboardEntry>();
          var displayTypes = new Dictionary<string, TopicDisplayType>();
          var fontSizes = new Dictionary<string, int>();
          var gaugeSettings = new Dictionary<string, GaugeSettings>();
@@ -106,6 +113,7 @@ public class DashboardOverviewPageBase : MqttPageBase
             if (knownTopic != null)
             {
                topics.Add(knownTopic.FullQualifiedTopic);
+               entries.Add(new DashboardPageBase.DashboardEntry(dashboardItem, knownTopic.FullQualifiedTopic, knownTopic.FriendlyName));
                displayTypes[knownTopic.FullQualifiedTopic] = dashboardItem.DisplayType;
                fontSizes[knownTopic.FullQualifiedTopic] = dashboardItem.FontSize;
                gaugeSettings[knownTopic.FullQualifiedTopic] = dashboardItem.GaugeSettings;
@@ -114,6 +122,7 @@ public class DashboardOverviewPageBase : MqttPageBase
             }
          }
          DashboardTopics[dashboard.DashboardId] = topics;
+         DashboardEntries[dashboard.DashboardId] = entries;
          DashboardDisplayTypes[dashboard.DashboardId] = displayTypes;
          DashboardFontSizes[dashboard.DashboardId] = fontSizes;
          DashboardGaugeSettings[dashboard.DashboardId] = gaugeSettings;
@@ -121,15 +130,27 @@ public class DashboardOverviewPageBase : MqttPageBase
       }
 
          Topics = DashboardTopics.Values.SelectMany(topics => topics).Distinct().ToList();
-         lcdBacklightTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
-            .Where(item => item.Value is TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004)
-            .Select(item => item.Key + "/backlight")
+         lcdBacklightTopics = DashboardEntries.Values.SelectMany(entries => entries)
+            .Where(item => item.Item.DisplayType is TopicDisplayType.Lcd1602 or TopicDisplayType.Lcd1604 or TopicDisplayType.Lcd2004)
+            .Select(item => item.Topic + "/backlight")
             .ToHashSet(StringComparer.Ordinal);
-         toggleCommandTopics = DashboardDisplayTypes.Values.SelectMany(types => types)
-            .Where(item => item.Value == TopicDisplayType.ToggleButton)
-            .Select(item => ToggleButtonTopics.TryGetCommandTopic(item.Key, out var commandTopic) ? commandTopic : null)
+         toggleCommandTopics = DashboardEntries.Values.SelectMany(entries => entries)
+            .Where(item => item.Item.DisplayType == TopicDisplayType.ToggleButton)
+            .Select(item => ToggleButtonTopics.TryGetCommandTopic(item.Topic, out var commandTopic) ? commandTopic : null)
             .Where(topic => topic is not null)
             .Select(topic => topic!)
+            .ToHashSet(StringComparer.Ordinal);
+         buttonMatrixTopics = DashboardEntries.Values.SelectMany(entries => entries)
+            .Where(item => item.Item.DisplayType == TopicDisplayType.ButtonMatrix)
+            .SelectMany(item => ButtonMatrixTopics.GetRelatedTopics(item.Topic))
+            .ToHashSet(StringComparer.Ordinal);
+         reedContactTopics = DashboardEntries.Values.SelectMany(entries => entries)
+            .Where(item => item.Item.DisplayType == TopicDisplayType.ReedContact)
+            .SelectMany(item => ReedContactTopics.GetRelatedTopics(item.Topic))
+            .ToHashSet(StringComparer.Ordinal);
+         max7219Topics = DashboardEntries.Values.SelectMany(entries => entries)
+            .Where(item => item.Item.DisplayType == TopicDisplayType.Max7219)
+            .SelectMany(item => Max7219Matrix.GetRelatedTopics(item.Topic))
             .ToHashSet(StringComparer.Ordinal);
          foreach (var topic in Topics)
          {
@@ -146,9 +167,24 @@ public class DashboardOverviewPageBase : MqttPageBase
                Messages.TryAdd(topic, string.Empty);
             }
          }
+         foreach (var topic in buttonMatrixTopics.Concat(reedContactTopics).Concat(max7219Topics))
+         {
+            if (lastPayloads.TryGetValue(topic, out var knownTopic))
+            {
+               Messages[topic] = knownTopic.LastPayload ?? string.Empty;
+               if (knownTopic.PayloadUpdatedAt is DateTime payloadUpdatedAt)
+               {
+                  MessageReceipts[topic] = payloadUpdatedAt;
+               }
+            }
+            else
+            {
+               Messages.TryAdd(topic, string.Empty);
+            }
+         }
          if (MqttClient?.IsConnected == true)
          {
-            foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
+            foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Concat(buttonMatrixTopics).Concat(reedContactTopics).Concat(max7219Topics).Distinct())
             {
                await MqttClient.SubscribeAsync(topic);
             }
@@ -203,38 +239,43 @@ public class DashboardOverviewPageBase : MqttPageBase
       }
       await DashboardService.Delete(dashboard);
 
-      Dashboards = await DashboardService.GetDashboards();
-      DashboardTopics.Remove(dashboard.DashboardId);
-      StateHasChanged();
+      await LoadDashboardsAsync();
    }
 
-   public async Task RemoveTopicFromDashboard(Dashboard dashboard, string topic)
+   public async Task RemoveDashboardItem(Dashboard dashboard, int dashboardItemId)
    {
-      var knownTopics = await KnownTopicsService.GetKnownTopics();
-      var knownTopic = knownTopics.FirstOrDefault(knownTopic => knownTopic.FullQualifiedTopic == topic);
-      if (knownTopic == null)
+      var items = await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId);
+      var item = items.FirstOrDefault(item => item.DashboardItemId == dashboardItemId);
+      if (item != null)
       {
-         return;
+         await DashboardItemsService.Delete(item);
+         await LoadDashboardsAsync();
       }
+   }
 
-      var dashboardItems = await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId);
-      var dashboardItem = dashboardItems.FirstOrDefault(item => item.KnownTopicId == knownTopic.KnownTopicId);
-      if (dashboardItem != null)
+   public async Task ReorderDashboardItem(Dashboard dashboard, int sourceId, int targetId)
+   {
+      var items = (await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId))
+         .OrderBy(item => item.IndexInDashboard).ToList();
+      var source = items.FindIndex(item => item.DashboardItemId == sourceId);
+      var target = items.FindIndex(item => item.DashboardItemId == targetId);
+      if (source < 0 || target < 0 || source == target) return;
+      var moved = items[source];
+      items.RemoveAt(source);
+      items.Insert(target, moved);
+      for (var index = 0; index < items.Count; index++)
       {
-         await DashboardItemsService.Delete(dashboardItem);
+         if (items[index].IndexInDashboard == index) continue;
+         items[index].IndexInDashboard = index;
+         await DashboardItemsService.Update(items[index]);
       }
-
       await LoadDashboardsAsync();
-      StateHasChanged();
    }
 
    public async Task AddTopicToDashboard(Dashboard dashboard)
    {
       var knownTopics = await KnownTopicsService.GetKnownTopics();
-      var assignedKnownTopicIds = (await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId))
-         .Select(item => item.KnownTopicId)
-         .ToHashSet();
-      var availableTopics = knownTopics.Where(knownTopic => !assignedKnownTopicIds.Contains(knownTopic.KnownTopicId)).ToList();
+      var availableTopics = knownTopics.ToList();
       if (availableTopics.Count == 0)
       {
          Snackbar.Add("No known topics available!", Severity.Info);
@@ -255,17 +296,10 @@ public class DashboardOverviewPageBase : MqttPageBase
          KnownTopicId = selection.KnownTopic.KnownTopicId,
          DisplayType = selection.DisplayType,
          SettingsJson = selection.DisplayType == TopicDisplayType.Gauge ? JsonSerializer.Serialize(new GaugeSettings()) : null,
-            IndexInDashboard = (await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId)).Count
+            IndexInDashboard = (await DashboardItemsService.GetDashboardItemsByDashboardId(dashboard.DashboardId)).Select(item => item.IndexInDashboard).DefaultIfEmpty(-1).Max() + 1
          });
 
          await LoadDashboardsAsync();
-      if (MqttClient.IsConnected)
-      {
-         foreach (var topic in DashboardTopics.GetValueOrDefault(dashboard.DashboardId, []))
-         {
-            await MqttClient.SubscribeAsync(topic);
-         }
-      }
       StateHasChanged();
    }
 
@@ -295,19 +329,13 @@ public class DashboardOverviewPageBase : MqttPageBase
             DashboardId = newDashboardId,
             KnownTopicId = dashboardItem.KnownTopicId,
             DisplayType = dashboardItem.DisplayType,
+            FontSize = dashboardItem.FontSize,
             SettingsJson = dashboardItem.SettingsJson,
             IndexInDashboard = dashboardItem.IndexInDashboard
          });
       }
 
       await LoadDashboardsAsync();
-      if (MqttClient.IsConnected)
-      {
-         foreach (var topic in DashboardTopics.GetValueOrDefault(newDashboardId, []))
-         {
-            await MqttClient.SubscribeAsync(topic);
-         }
-      }
       StateHasChanged();
    }
 
@@ -400,7 +428,7 @@ public class DashboardOverviewPageBase : MqttPageBase
    {
       await base.Client_Connected(arg);
 
-      foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Distinct())
+      foreach (var topic in Topics.Concat(lcdBacklightTopics).Concat(toggleCommandTopics).Concat(buttonMatrixTopics).Concat(reedContactTopics).Concat(max7219Topics).Distinct())
       {
          await MqttClient.SubscribeAsync(topic);
       }
@@ -411,7 +439,7 @@ public class DashboardOverviewPageBase : MqttPageBase
       await base.Client_ApplicationMessageReceivedAsync(arg);
 
       string topic = arg.ApplicationMessage.Topic;
-      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic) && !toggleCommandTopics.Contains(topic))
+      if (!Messages.ContainsKey(topic) && !lcdBacklightTopics.Contains(topic) && !toggleCommandTopics.Contains(topic) && !buttonMatrixTopics.Contains(topic) && !reedContactTopics.Contains(topic) && !max7219Topics.Contains(topic))
       {
          return;
       }

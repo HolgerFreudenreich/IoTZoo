@@ -23,4 +23,7 @@ public enum TopicDisplayType
     Lcd1604,
     Lcd2004,
     ToggleButton,
+    ButtonMatrix,
+    ReedContact,
+    Max7219,
 }

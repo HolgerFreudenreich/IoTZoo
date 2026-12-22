@@ -8,7 +8,7 @@
 <MudAlert Severity="Severity.Info" Class="my-3">Configure an MQTT namespace in Settings, connect IoTZoo to the broker, then start the demo. The current namespace is used automatically. This creates or reuses project picea, one saved virtual controller, and both rules.</MudAlert>
 <ConnectedDeviceWiringDiagram Devices="@WiringDevices" ShowDemo2PowerWiring="true" />
 <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@settingUp" OnClick="SetUpAsync">Set up / start demo</MudButton>
-<MudText Typo="Typo.body2">Existing unrelated configurations are not overwritten. Press the button again to start the saved controller if it was stopped.</MudText>
+<MudText Typo="Typo.body2">Conflicting configurations are replaced only after confirmation; earlier approved changes remain if a later conflict is declined. Press the button again to start the saved controller if it was stopped.</MudText>
 
 <MudText Typo="Typo.h5" Class="mt-5">Live visualization</MudText>
 @if (DisplayController is { } display && display.LcdDisplayValues.TryGetValue(0, out var payload))

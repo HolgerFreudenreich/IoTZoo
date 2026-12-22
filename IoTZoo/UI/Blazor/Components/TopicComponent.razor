@@ -24,6 +24,36 @@
                        <ToggleButton Topic="@Topic" Message="@Message" DateOfReceipt="@DateOfReceipt" CommandMessage="@ToggleCommandMessage" CommandDateOfReceipt="@ToggleCommandReceipt" />
                    }
                    break;
+               case TopicDisplayType.ButtonMatrix:
+                   @if (!ButtonMatrixTopics.TryGetMatrixPrefix(Topic, out _))
+                   {
+                       <MudText Color="Color.Error">Select a button_matrix/&lt;index&gt;/button/&lt;key&gt; topic for ButtonMatrix.</MudText>
+                   }
+                   else
+                   {
+                       <ButtonMatrix Topic="@Topic" Label="@DisplayName" Messages="@ButtonMatrixMessages" MessageReceipts="@ButtonMatrixMessageReceipts" />
+                   }
+                   break;
+               case TopicDisplayType.ReedContact:
+                   @if (!ReedContactTopics.TryGetDevicePrefix(Topic, out _))
+                   {
+                       <MudText Color="Color.Error">Select a reed_contact/&lt;index&gt;/rpm or counter topic for ReedContact.</MudText>
+                   }
+                   else
+                   {
+                       <ReedContact Topic="@Topic" Payload="@Message" Messages="@ReedContactMessages" Label="@DisplayName" FontSize="@FontSize" />
+                   }
+                   break;
+               case TopicDisplayType.Max7219:
+                   @if (!Max7219Matrix.TryGetRelatedTopics(Topic, out _, out _))
+                   {
+                       <MudText Color="Color.Error">Select a max7219/&lt;display index&gt;/setPoint or /clear topic for MAX7219.</MudText>
+                   }
+                   else
+                   {
+                       <Max7219Matrix Topic="@Topic" Messages="@Max7219Messages" Label="@DisplayName" Width="320" />
+                   }
+                   break;
                case TopicDisplayType.Tm1637_4:
                    @if (Message.Length == 0 && DateOfReceipt == null)
                    {

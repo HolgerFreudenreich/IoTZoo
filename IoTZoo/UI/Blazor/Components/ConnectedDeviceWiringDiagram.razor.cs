@@ -29,6 +29,7 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
 
     [Parameter] public bool ShowDemo1PowerWiring { get; set; }
     [Parameter] public bool ShowDemo2PowerWiring { get; set; }
+    [Parameter] public bool ShowDemo3PowerWiring { get; set; }
 
     private int WireCount => Devices.Sum(device => device.Pins?.Count(IsAssignedPin) ?? 0);
     private int BoardTop => Math.Max(100, 40 + WireCount * 6);
@@ -90,11 +91,18 @@ public partial class ConnectedDeviceWiringDiagram : ComponentBase
                     if (device.DeviceType == "Buzzer")
                         yield return new PowerWire(device, "3V3 → + (optional; check module)", "#d32f2f", BoardTop + 28 + 14 * 28, row + 245, true);
                 }
-                if (ShowDemo2PowerWiring && device.DeviceType == "LCD160x")
+                if ((ShowDemo2PowerWiring || ShowDemo3PowerWiring) && device.DeviceType == "LCD160x")
                 {
                     yield return new PowerWire(device, "GND → LCD GND", "#666666", BoardTop + 28 + 13 * 28, row + 220, false);
                     yield return new PowerWire(device, "3V3 → LCD VCC (3.3V-compatible only)", "#d32f2f", BoardTop + 28 + 14 * 28, row + 245, true);
                 }
+                if (ShowDemo3PowerWiring && device.DeviceType == "HW-040")
+                {
+                    yield return new PowerWire(device, "GND → encoder GND", "#666666", BoardTop + 28 + 13 * 28, row + 220, false);
+                    yield return new PowerWire(device, "3V3 → encoder +", "#d32f2f", BoardTop + 28 + 14 * 28, row + 245, false);
+                }
+                if (ShowDemo3PowerWiring && device.DeviceType == "Button")
+                    yield return new PowerWire(device, "GND → Button", "#666666", BoardTop + 28 + 13 * 28, row + 205, false);
             }
         }
     }

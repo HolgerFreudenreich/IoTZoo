@@ -168,6 +168,26 @@ public class DeployToolTests
     }
 
     [Theory]
+    [InlineData("192.0.2.1", "192.0.2.1")]
+    [InlineData("PI5", "PI5")]
+    [InlineData("raspberrypi.local", "raspberrypi.local")]
+    [InlineData("2001:db8::1", "2001:db8::1")]
+    public void DeploymentAcceptsHostnamesAndIpAddresses(string address, string expected)
+    {
+        Assert.Equal(expected, Deployment.ValidateAddress(address));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("invalid hostname")]
+    [InlineData("pi; rm -rf /")]
+    [InlineData("https://pi5")]
+    public void DeploymentRejectsInvalidHostnames(string address)
+    {
+        Assert.Throws<ArgumentException>(() => Deployment.ValidateAddress(address));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("../alice")]
     [InlineData("alice' && id")]
@@ -176,6 +196,44 @@ public class DeployToolTests
         using var temp = new TemporaryDirectory();
         temp.Write(".dockerignore", "");
         Assert.Throws<ArgumentException>(() => new Deployment("192.0.2.1", user, "test", new SourceFiles(temp.Path)));
+    }
+
+    [Theory]
+    [InlineData(71, "curl is required")]
+    [InlineData(72, "Docker Compose is not installed")]
+    [InlineData(73, "Docker installation failed")]
+    [InlineData(74, "docker is still unavailable")]
+    [InlineData(75, "daemon is not accessible")]
+    public async Task DockerPreflightFailuresStopBeforeDeploymentChanges(int exitStatus, string expectedMessage)
+    {
+        using var temp = new TemporaryDirectory();
+        temp.Write(".dockerignore", "");
+        var deployment = new Deployment("192.0.2.1", "alice", "test", new SourceFiles(temp.Path));
+        var session = new FakeSession { DockerCheckFailure = new RemoteCommandException(exitStatus, null) };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            deployment.RunWorkflowAsync(true, ["IoTZoo/docker-compose.yml"], ["Esp32Client/a"], session));
+
+        Assert.Contains(expectedMessage, error.Message);
+        Assert.Contains("https://docs.docker.com/engine/install/", error.Message);
+        Assert.Single(session.Calls);
+        Assert.Equal(Deployment.DockerPreflightScript, session.Calls[0]);
+    }
+
+    [Fact]
+    public async Task DockerCheckDoesNotMisreportOtherRemoteFailures()
+    {
+        using var temp = new TemporaryDirectory();
+        temp.Write(".dockerignore", "");
+        var deployment = new Deployment("192.0.2.1", "alice", "test", new SourceFiles(temp.Path));
+        var failure = new RemoteCommandException(1, null);
+        var session = new FakeSession { DockerCheckFailure = failure };
+
+        var error = await Assert.ThrowsAsync<RemoteCommandException>(() =>
+            deployment.RunWorkflowAsync(true, ["IoTZoo/docker-compose.yml"], ["Esp32Client/a"], session));
+
+        Assert.Same(failure, error);
+        Assert.Single(session.Calls);
     }
 
     [Fact]
@@ -339,6 +397,7 @@ public class DeployToolTests
         public bool FailUpload { get; init; }
         public string FailureMessage { get; init; } = "Upload failed";
         public bool FailInstall { get; init; }
+        public RemoteCommandException? DockerCheckFailure { get; init; }
         public bool Exists(string path) => ExistsResult;
         public void Upload(IReadOnlyList<string> paths)
         {
@@ -350,6 +409,8 @@ public class DeployToolTests
         public Task SudoAsync(string script)
         {
             Calls.Add(script);
+            if (DockerCheckFailure is not null && script.Contains("command -v docker", StringComparison.Ordinal))
+                return Task.FromException(DockerCheckFailure);
             return FailInstall && script.Contains("docker compose down", StringComparison.Ordinal)
                 ? Task.FromException(new InvalidOperationException("Install failed"))
                 : Task.CompletedTask;

@@ -21,7 +21,18 @@ public class DashboardPageBase : ComponentBase
     [Parameter]
     public Project? Project { get; set; }
 
-    [Parameter, EditorRequired]
+    public record DashboardEntry(DashboardItem Item, string Topic, string? FriendlyName);
+
+    [Parameter]
+    public IReadOnlyList<DashboardEntry>? Entries { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnDeleteItem { get; set; }
+
+    [Parameter]
+    public EventCallback<(int SourceId, int TargetId)> OnItemReordered { get; set; }
+
+    [Parameter]
     public IReadOnlyList<string> Topics { get; set; } = [];
 
     [Parameter, EditorRequired]
@@ -56,11 +67,20 @@ public class DashboardPageBase : ComponentBase
 
     protected List<TopicItem> TopicItems = [];
 
-    protected record TopicItem(string Topic, string? FriendlyName, string Message, DateTime? DateOfReceipt, TopicDisplayType DisplayType, int FontSize, GaugeSettings GaugeSettings);
+    protected record TopicItem(int? ItemId, string Topic, string? FriendlyName, string Message, DateTime? DateOfReceipt, TopicDisplayType DisplayType, int FontSize, GaugeSettings GaugeSettings);
 
     protected override void OnParametersSet()
     {
-        TopicItems = Topics.Select(topic => new TopicItem(topic,
+        if (Entries != null)
+        {
+            TopicItems = Entries.Select(entry => new TopicItem(entry.Item.DashboardItemId, entry.Topic, entry.FriendlyName,
+                Messages.GetValueOrDefault(entry.Topic, string.Empty),
+                MessageReceipts.TryGetValue(entry.Topic, out var receipt) ? receipt : null,
+                entry.Item.DisplayType, entry.Item.FontSize, entry.Item.GaugeSettings)).ToList();
+            return;
+        }
+
+        TopicItems = Topics.Select(topic => new TopicItem(null, topic,
                                                           FriendlyNames.GetValueOrDefault(topic),
                                                           Messages.GetValueOrDefault(topic, string.Empty),
                                                           MessageReceipts.TryGetValue(topic, out var receipt) ? receipt : null,
@@ -72,11 +92,17 @@ public class DashboardPageBase : ComponentBase
 
     protected async Task MoveTopic(int sourceIndex, int targetIndex)
     {
-        if (targetIndex < 0 || targetIndex >= TopicItems.Count)
+        if (sourceIndex < 0 || sourceIndex >= TopicItems.Count || targetIndex < 0 || targetIndex >= TopicItems.Count)
         {
             return;
         }
 
-        await OnTopicReordered.InvokeAsync((TopicItems[sourceIndex].Topic, sourceIndex, targetIndex));
+        if (Entries != null)
+            await OnItemReordered.InvokeAsync((TopicItems[sourceIndex].ItemId!.Value, TopicItems[targetIndex].ItemId!.Value));
+        else
+            await OnTopicReordered.InvokeAsync((TopicItems[sourceIndex].Topic, sourceIndex, targetIndex));
     }
+    protected Task DeleteTopic(TopicItem item) => item.ItemId is int id
+        ? OnDeleteItem.InvokeAsync(id)
+        : OnDelete.InvokeAsync(item.Topic);
 }

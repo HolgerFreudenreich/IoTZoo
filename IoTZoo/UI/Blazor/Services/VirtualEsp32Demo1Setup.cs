@@ -49,7 +49,9 @@ public sealed class VirtualEsp32Demo1Setup
         this.manager = manager;
     }
 
-    public async Task SetUpAsync()
+    public Task SetUpAsync() => SetUpAsync(null);
+
+    public async Task SetUpAsync(Func<string, Task<bool>>? confirmOverwrite)
     {
         await gate.WaitAsync();
         try
@@ -58,11 +60,6 @@ public sealed class VirtualEsp32Demo1Setup
                 throw new InvalidOperationException("Configure the MQTT namespace and connect IoTZoo to the broker before setting up the demo.");
 
             var project = await projects.LoadProjectByName(ProjectName);
-            if (project is not null && project.Description != ProjectDescription)
-                throw new InvalidOperationException($"Project '{ProjectName}' already exists and is not the demo project. Rename it before creating the demo.");
-
-            await CheckControllerAsync(ButtonMac, "Button");
-            await CheckControllerAsync(BuzzerMac, "Buzzer");
 
             if (project is null)
             {
@@ -72,8 +69,8 @@ public sealed class VirtualEsp32Demo1Setup
                     throw new InvalidOperationException("The demo project could not be created. Check the application log.");
             }
 
-            await EnsureDefinitionAsync(ButtonMac, ConnectedDevices.FromButton());
-            await EnsureDefinitionAsync(BuzzerMac, ConnectedDevices.FromBuzzer());
+            await EnsureDefinitionAsync(ButtonMac, ConnectedDevices.FromButton(), confirmOverwrite);
+            await EnsureDefinitionAsync(BuzzerMac, ConnectedDevices.FromBuzzer(), confirmOverwrite);
 
             var existing = (await rules.GetRulesByProject(project) ?? throw new InvalidOperationException("Could not load demo rules."))
                 .Where(rule => string.Equals(rule.SourceTopic, SourceTopic, StringComparison.OrdinalIgnoreCase) &&
@@ -96,7 +93,13 @@ public sealed class VirtualEsp32Demo1Setup
                      existing[0].TargetPayload != Payload || !string.IsNullOrEmpty(existing[0].Expression) ||
                      existing[0].TriggerCondition != TriggerCondition.Always || existing[0].DelayMs != 0)
             {
-                throw new InvalidOperationException("A different rule already uses the demo source and target. Review it in Rules before continuing.");
+                await DemoConflictResolution.ConfirmAsync(confirmOverwrite, $"Project '{ProjectName}' has {existing.Count} conflicting rule(s) from '{SourceTopic}' to '{TargetTopic}'. Replace them with the demo rule? Duplicate rules will be deleted.");
+                await DemoConflictResolution.ReplaceRuleAsync(rules, existing, new Rule
+                {
+                    NamespaceName = data.NamespaceName, ProjectName = ProjectName, SourceTopic = SourceTopic,
+                    TargetTopic = TargetTopic, TargetPayload = Payload, Enabled = true, TriggerCondition = TriggerCondition.Always
+                });
+                await mqtt.ApplyRulesAsync();
             }
 
             if (!manager.IsStarted(ButtonMac)) await manager.StartAsync(ProjectName, ButtonMac);
@@ -113,24 +116,22 @@ public sealed class VirtualEsp32Demo1Setup
         }
     }
 
-    private async Task CheckControllerAsync(string mac, string deviceType)
+    private async Task EnsureDefinitionAsync(string mac, ConnectedDevice device, Func<string, Task<bool>>? confirmOverwrite)
     {
         var saved = await store.GetAsync(mac);
         var known = await controllers.GetMicrocontroller(mac);
-        if (saved is not null && (saved.ProjectName != ProjectName || saved.Devices.Count != 1 ||
+        bool conflict = saved is not null && (saved.ProjectName != ProjectName || saved.Devices.Count != 1 ||
             !saved.Devices[0].IsEnabled || saved.Devices[0].DeviceIndex != 0 ||
-            !string.Equals(saved.Devices[0].DeviceType, deviceType, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException($"Virtual controller {mac} already has a different configuration; it will not be overwritten.");
-        if (known is not null && (saved is null || known.ProjectName != ProjectName || known.FirmwareVersion != "virtual"))
-            throw new InvalidOperationException($"MAC address {mac} is already used by another controller or has no matching saved demo configuration.");
-        if (manager.IsStarted(mac) && saved is null)
-            throw new InvalidOperationException($"Controller {mac} is already running without a matching demo configuration.");
-    }
-
-    private async Task EnsureDefinitionAsync(string mac, ConnectedDevice device)
-    {
-        if (await store.GetAsync(mac) is not null) return;
+            !string.Equals(saved.Devices[0].DeviceType, device.DeviceType, StringComparison.OrdinalIgnoreCase));
+        conflict |= known is not null && (saved is null || known.ProjectName != ProjectName || known.FirmwareVersion != "virtual");
+        conflict |= manager.IsStarted(mac) && saved is null;
         device.DeviceIndex = 0;
-        await store.SaveAsync(new VirtualEsp32Definition { MacAddress = mac, ProjectName = ProjectName, Devices = new List<ConnectedDevice> { device } });
+        if (conflict)
+        {
+            await DemoConflictResolution.ConfirmAsync(confirmOverwrite, $"Controller {mac} conflicts with the demo (saved project: {saved?.ProjectName ?? "none"}; registered project: {known?.ProjectName ?? "none"}; firmware: {known?.FirmwareVersion ?? "unknown"}). Replace its saved and registered configuration with the virtual {device.DeviceType} demo controller? A running virtual controller will be stopped. If this MAC belongs to physical hardware, disconnect it to avoid an address collision.");
+            await DemoConflictResolution.ReplaceControllerAsync(mac, ProjectName, data.NamespaceName, new List<ConnectedDevice> { device }, known, store, manager, controllers);
+        }
+        else if (saved is null)
+            await store.SaveAsync(new VirtualEsp32Definition { MacAddress = mac, ProjectName = ProjectName, Devices = new List<ConnectedDevice> { device } });
     }
 }

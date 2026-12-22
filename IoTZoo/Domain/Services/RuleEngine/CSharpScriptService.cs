@@ -28,6 +28,7 @@ public class CSharpScriptService : IScriptService
     private readonly IProjectCrudService projectService;
     private readonly IDataTransferService dataTransferService;
     private readonly IMqttPublisher mqttPublisher;
+    private readonly ScriptStateStore state = new();
 
     public CSharpScriptService(ILogger<CSharpScriptService> logger, IScriptCrudService scriptCrudService,
                                IProjectCrudService projectService, IDataTransferService dataTransferService,
@@ -69,7 +70,7 @@ public class CSharpScriptService : IScriptService
         object? result;
         try
         {
-            result = await CSharpScript.EvaluateAsync(sourceCode, scriptOptions);
+            result = await CSharpScript.EvaluateAsync(sourceCode, scriptOptions, new ScriptGlobals(state, script.ScriptName));
         }
         catch (Exception ex)
         {
@@ -89,7 +90,7 @@ public class CSharpScriptService : IScriptService
         ScriptOptions scriptOptions = GetScriptOptions();
         try
         {
-            await CSharpScript.EvaluateAsync(script.SourceCode, scriptOptions);
+            await CSharpScript.EvaluateAsync(script.SourceCode, scriptOptions, new ScriptGlobals(state, script.ScriptName));
         }
         catch (CompilationErrorException compilationErrorException)
         {
@@ -145,6 +146,7 @@ public class CSharpScriptService : IScriptService
     {
         ScriptOptions scriptOptions = ScriptOptions.Default.AddReferences(typeof(JsonSerializer).Assembly).
                                                                           AddReferences(typeof(MudBlazor.Color).Assembly).
+                                                                          AddReferences(typeof(ScriptGlobals).Assembly).
                                                                           AddImports("System.Text.Json").
                                                                           AddImports("MudBlazor");
         return scriptOptions;

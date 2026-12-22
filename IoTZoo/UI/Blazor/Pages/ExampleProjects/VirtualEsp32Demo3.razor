@@ -1,0 +1,79 @@
+@page "/VirtualEsp32Demo3"
+@using IotZoo.Components
+@using IotZoo.Services
+@inherits IotZoo.Pages.PageBase
+
+<MudText Typo="Typo.h3">Virtual ESP32 Demo3: Calculator</MudText>
+<MudText>Enter numbers and operations using the 4×4 keypad. Separate C and backspace buttons clear the calculator or remove the last entered character. Results appear on an LCD2004.</MudText>
+<MudAlert Severity="Severity.Info" Class="my-3">Configure an MQTT namespace and connect IoTZoo to the broker before starting. The demo creates or reuses its project and updates its description. Conflicting device configurations are replaced only after confirmation.</MudAlert>
+<MudText Typo="Typo.body2">Enter up to eight digits before and eight after the decimal point. A, S, M and D correspond to +, −, × and ÷; = calculates. Operations are evaluated from left to right. To enter a negative number, subtract it from zero. Backspace removes the last character of the current number; an empty entry becomes 0. It has no effect immediately after an operator, after a result, or during an error. C resets the display and clears errors. Results are rounded to at most eight decimal places, fewer if needed to fit the 20-character display. Results longer than 18 characters are shown with = on the preceding line.</MudText>
+<MudText Typo="Typo.body2">The simulator does not emulate ESP32 firmware. Both the virtual and physical calculator use the same editable script and MQTT rules in IoTZoo; IoTZoo and the broker must remain connected. The previous encoder-based demo controller, if present, remains unchanged.</MudText>
+<MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@busy" OnClick="SetUpAsync">Set up / start demo</MudButton>
+
+<MudText Typo="Typo.h5" Class="mt-5">Live calculator</MudText>
+@if (initialized && Controller is { } controller && controller.ButtonCounters.TryGetValue(0, out var count) && controller.ButtonCounters.TryGetValue(1, out var backspaceCount) && controller.LcdDisplayValues.TryGetValue(0, out var payload))
+{
+   <MudPaper Class="pa-4 mt-2" Outlined="true">
+      <MudText Typo="Typo.body2">ESP32 @VirtualEsp32Demo3Setup.MacAddress</MudText>
+      @if (!controller.IsRunning)
+      {
+         <MudAlert Severity="Severity.Error">The virtual ESP32 is disconnected. Stop it on the simulator page and start the demo again.</MudAlert>
+      }
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:20px;">
+         <Lcd2004Display Payload="@payload" Label="Calculator display" Width="420" />
+         <ButtonMatrix Label="Calculator keypad" Disabled="@(busy || !controller.IsRunning)" OnKeyPress="@(key => PressKeyAsync(controller, key))" />
+         <ToggleButton Label="C (clear)" Topic="@controller.GetButtonCounterTopic(0)" Message="@count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Disabled="@(busy || !controller.IsRunning)" OnPress="@(() => ClearAsync(controller))" />
+         <ToggleButton Label="⌫ (backspace)" Topic="@controller.GetButtonCounterTopic(1)" Message="@backspaceCount.ToString(System.Globalization.CultureInfo.InvariantCulture)" Disabled="@(busy || !controller.IsRunning)" OnPress="@(() => BackspaceAsync(controller))" />
+      </div>
+      <MudText Typo="Typo.body2">LCD topic: @controller.GetLcdDisplayTopic(0)</MudText>
+   </MudPaper>
+}
+else
+{
+   <MudAlert Severity="Severity.Info" Class="mt-2">Set up / start the demo to use the calculator.</MudAlert>
+}
+
+<MudText Typo="Typo.h5" Class="mt-5">Wiring</MudText>
+<MudText Typo="Typo.body2">The keypad uses eight GPIO connections; the C button connects GPIO 23 to ground and the backspace button connects GPIO 19 to ground. The LCD uses I²C. The wiring follows the ESP32 30-pin layout; check boot-strapping requirements for GPIO 12 on real hardware.</MudText>
+<ConnectedDeviceWiringDiagram Devices="@(Controller?.ConnectedDevices ?? WiringDevices)" ShowDemo3PowerWiring="true" />
+<MudText Typo="Typo.body2">The saved controller can also be stopped or restarted on the <MudLink Href="VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink> page. Its controls use the same calculator rules.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">Rebuild with a physical ESP32</MudText>
+<MudText>These rules run in IoTZoo, not on the ESP32. IoTZoo and the MQTT broker must remain running and connected; the demo page need not remain open. State is isolated by script name and calculator ID, kept in IoTZoo's memory and reset on restart. Press C after a restart to refresh the display. Virtual and physical calculators use separate IDs and the same script.</MudText>
+<MudText Class="mt-2">Build the updated ESP32 firmware with USE_MQTT, USE_KEYPAD, USE_BUTTON and USE_LCD_160X enabled in Defines.hpp. In the supplied configuration the last three are commented out; enable them and rebuild/flash the firmware. Connect it to the same broker and namespace, assign it to the selected project, and configure one keypad and a 20×4 LCD with device index 0, plus C button index 0 and backspace button index 1. Check that the device and its topics appear in Known Microcontrollers and Known Topics. The keypad firmware maps the four rows as 789A / 456S / 123M / 0.=D.</MudText>
+<MudAlert Severity="Severity.Warning" Class="my-2">GPIO 12 is an ESP32 boot-strapping pin: ensure the keypad does not force an incompatible level during reset or flashing. Verify the LCD backpack's supply and I²C pull-up voltages: ESP32 GPIOs are not 5 V tolerant. A 5 V backpack may require a suitable bidirectional level shifter and compatible supply; check its datasheet.</MudAlert>
+
+<MudText Typo="Typo.h6" Class="mt-3">Create the script and rules automatically</MudText>
+<MudText>Enter an existing hardware project, the physical ESP32's exact MAC address as registered in IoTZoo, and the configured device indices. The C and backspace indices must differ. The current IoTZoo namespace is used. Namespace and project names may contain letters, digits, underscores and hyphens. The setup creates the script if missing and creates 18 enabled rules. Conflicting rules with the same source and LCD target are replaced only after confirmation; duplicate matches are removed. Rules targeting other topics are left unchanged. An older shared framework-wrapper script is replaced only after confirmation; a customized shared script is kept and used only after confirmation. Changes to shared scripts affect every project using them. After an error, check the log and retry.</MudText>
+<MudText Typo="Typo.body2">Use one calculator per physical ESP32. Creating rules does not configure or flash the controller. After setup, press C on the hardware.</MudText>
+<MudStack Row="true" Wrap="Wrap.Wrap" Class="mt-2">
+   <MudTextField T="string" @bind-Value="hardwareProject" Label="Hardware project" Disabled="@busy" />
+   <MudTextField T="string" @bind-Value="hardwareMac" Label="Physical ESP32 MAC address" Placeholder="AA:BB:CC:DD:EE:FF" Disabled="@busy" />
+   <MudNumericField T="int" @bind-Value="keypadIndex" Label="Keypad index" Min="0" Disabled="@busy" />
+   <MudNumericField T="int" @bind-Value="buttonIndex" Label="C button index" Min="0" Disabled="@busy" />
+   <MudNumericField T="int" @bind-Value="backspaceIndex" Label="Backspace button index" Min="0" Disabled="@busy" />
+   <MudNumericField T="int" @bind-Value="lcdIndex" Label="LCD index" Min="0" Disabled="@busy" />
+</MudStack>
+<MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@busy" OnClick="SetUpRulesAsync">Create / overwrite calculator rules</MudButton>
+
+<MudText Typo="Typo.h6" Class="mt-3">Manual alternative: 1. Create the script</MudText>
+<MudText>In <MudLink Href="Scripts">Scripts</MudLink>, add a script named <code>VirtualEsp32Demo3Key</code>, give it a description, paste the following source, Compile and Save. Scripts are shared across projects; review existing scripts before replacing them. The generic <code>UpdateState(key, update)</code> operation atomically reads and replaces a string state for this script and key, and returns the update's result. It keeps state in memory until IoTZoo restarts; script authors must choose distinct keys and handle state-format changes when editing a script. After migrating an older calculator script, press C on each calculator.</MudText>
+<pre><code>@VirtualEsp32Demo3RuleSetup.ScriptSource</code></pre>
+
+<MudText Typo="Typo.h6" Class="mt-3">2. Create 18 rules</MudText>
+<MudText>In <MudLink Href="Rules">Rules</MudLink>, select your hardware project and add one enabled rule for each row below. These are project-relative topic names: do not prepend the namespace or project to the Source or Target Topic fields. Replace ESP32_MAC with the actual physical controller's MAC in every topic. If your device indices differ, replace the shown indices with the correct index for each device. In every payload replace NAMESPACE, PROJECT and ESP32_MAC with your actual values; use the same unique ID in all 18 payloads. Do not use the virtual controller's example MAC for the physical device.</MudText>
+<MudText>For all rules: select the registered Source Topic and Target Topic, leave Expression/Condition empty, set Trigger Condition to Always, Priority to 0 and Delay to 0 ms. The common Target Topic is <code>esp32/ESP32_MAC/lcd160x/0</code>. Use the exact Target Payload in each row:</MudText>
+<div style="overflow-x:auto">
+   <MudSimpleTable Dense="true" Bordered="true" Striped="true" Hover="true" Class="mt-2" Style="white-space:nowrap;">
+      <thead><tr><th scope="col">Key</th><th scope="col">Source Topic</th><th scope="col">Target Payload</th></tr></thead>
+      <tbody>
+         @foreach (char key in "789A456S123M0.=D")
+         {
+            <tr><td>@key</td><td><code>@($"esp32/ESP32_MAC/button_matrix/0/button/{key}/pressed")</code></td><td><code>@($"::VirtualEsp32Demo3Key(\"NAMESPACE/PROJECT/ESP32_MAC\",\"{key}\")")</code></td></tr>
+         }
+         <tr><td>C</td><td><code>esp32/ESP32_MAC/button/0/pushed_counter</code></td><td><code>::VirtualEsp32Demo3Key("NAMESPACE/PROJECT/ESP32_MAC","C")</code></td></tr>
+         <tr><td>⌫</td><td><code>esp32/ESP32_MAC/button/1/pushed_counter</code></td><td><code>::VirtualEsp32Demo3Key("NAMESPACE/PROJECT/ESP32_MAC","B")</code></td></tr>
+      </tbody>
+   </MudSimpleTable>
+</div>
+<MudText Class="mt-2">Use only the keypad's <code>/pressed</code> topics, not the state, hold or release topics, so each press is processed once. C and backspace use their separate button counter events. After saving, press C, then try <code>123 ⌫ 4 A 1 =</code> (125), <code>12 . 5 M 2 =</code> (25), and <code>1 D 0 =</code> (division-by-zero error); C clears the error. If nothing happens, check the device topics, rule project/MAC/indices, broker connection and IoTZoo log; script errors are also published to the project's Exception topic.</MudText>
