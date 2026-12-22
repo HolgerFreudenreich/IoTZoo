@@ -206,42 +206,42 @@ namespace IotZoo
         return ok;
     }
 
-    String Settings::getProvisioningValue(const char* key)
+    String Settings::getProvisioningValue(const char* key, const String& fallbackValue)
     {
         if (!preferences.begin(NamespaceNameConfig, true))
         {
-            return "";
+            return fallbackValue;
         }
 
-        String value = preferences.getString(key, "");
+        String value = preferences.isKey(key) ? preferences.getString(key, fallbackValue) : fallbackValue;
         preferences.end();
         return value;
     }
 
-    String Settings::getWifiSsid()
+    String Settings::getWifiSsid(const String& fallbackValue)
     {
-        return getProvisioningValue("WifiSsid");
+        return getProvisioningValue("WifiSsid", fallbackValue);
     }
 
-    String Settings::getWifiPassword()
+    String Settings::getWifiPassword(const String& fallbackValue)
     {
-        return getProvisioningValue("WifiPassword");
+        return getProvisioningValue("WifiPassword", fallbackValue);
     }
 
-    unsigned short Settings::getMqttBrokerPort()
+    unsigned short Settings::getMqttBrokerPort(unsigned short fallbackValue)
     {
-        long port = getProvisioningValue("MqttBrokerPort").toInt();
-        return port > 0 && port <= 65535 ? static_cast<unsigned short>(port) : 1883;
+        long port = getProvisioningValue("MqttBrokerPort", String(fallbackValue)).toInt();
+        return port > 0 && port <= 65535 ? static_cast<unsigned short>(port) : fallbackValue;
     }
 
-    String Settings::getMqttUserName()
+    String Settings::getMqttUserName(const String& fallbackValue)
     {
-        return getProvisioningValue("MqttUserName");
+        return getProvisioningValue("MqttUserName", fallbackValue);
     }
 
-    String Settings::getMqttPassword()
+    String Settings::getMqttPassword(const String& fallbackValue)
     {
-        return getProvisioningValue("MqttPassword");
+        return getProvisioningValue("MqttPassword", fallbackValue);
     }
 
     /// @brief Sets the Namespace Name. This is a prefix of every MQTT Topic. <NamespaceName>/<ProjectName>/

@@ -13,6 +13,7 @@
 // --------------------------------------------------------------------------------------------------------------------
 #include "DebugHelper.hpp"
 #include "Defines.hpp"
+#include "ConnectionSettings.hpp"
 #include "pocos/Microcontroller.hpp"
 #include "pocos/Topic.hpp"
 #include "pocos/TopicLink.hpp"
@@ -289,7 +290,7 @@ String getNamespaceAndProjectNameForTopic()
     {
         namespaceName += "/";
     }
-    String projectName = settings->getProjectName("");
+    String projectName = settings->getProjectName(ProjectNameFallback);
     if (projectName.length() > 0)
     {
         projectName += "/";
@@ -400,7 +401,7 @@ String serializeMicrocontroller()
     microcontroller.IpAddress       = WiFi.localIP().toString();
     microcontroller.IpMqttBroker    = settings->getMqttBrokerIp("");
     microcontroller.BoardType       = identifyBoard();
-    microcontroller.ProjectName     = settings->getProjectName("");
+    microcontroller.ProjectName     = settings->getProjectName(ProjectNameFallback);
     microcontroller.NamespaceName   = settings->getNamespaceName("iotzoo");
     microcontroller.FirmwareVersion = firmwareVersion;
     StaticJsonDocument<256> doc;
@@ -424,7 +425,7 @@ void addMicrocontrollerNestedJsonObject(JsonDocument* jsonDocument)
     JsonObject jsonObjectMicrocontroller         = jsonDocument->createNestedObject("Microcontroller");
     jsonObjectMicrocontroller["MacAddress"]      = WiFi.getHostname();
     jsonObjectMicrocontroller["IpAddress"]       = WiFi.localIP();
-    jsonObjectMicrocontroller["ProjectName"]     = settings->getProjectName("");
+    jsonObjectMicrocontroller["ProjectName"]     = settings->getProjectName(ProjectNameFallback);
     jsonObjectMicrocontroller["FirmwareVersion"] = firmwareVersion;
     jsonObjectMicrocontroller["BoardType"]       = identifyBoard();
 }
@@ -1007,7 +1008,7 @@ void onConnectionEstablished() // do not rename! This method name is forced in E
     // Save the project configurations.
     String topicSetMicrocontrollerConfiguration = macAddress + "/save_microcontroller_config"; // macAddress instead of getBaseTopic()!
     mqttClient->subscribe(topicSetMicrocontrollerConfiguration,
-                          [&](const String& payload)
+                          [topicSetMicrocontrollerConfiguration](const String& payload)
                           {
                               if (payload.length())
                               {
@@ -1996,14 +1997,14 @@ void processSerialProvisioning()
 void connectToWiFi()
 {
     WiFi.mode(WIFI_STA);
-    String wifiSsid = settings->getWifiSsid();
+    String wifiSsid = settings->getWifiSsid(ssid);
     if (wifiSsid.length() == 0)
     {
         Serial.println("IOTZOO_CONFIG_REQUIRED");
         return;
     }
 
-    String wifiPassword = settings->getWifiPassword();
+    String wifiPassword = settings->getWifiPassword(password);
     debug("Connecting to configured Wi-Fi network");
     WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
     WiFi.setAutoReconnect(true);
@@ -2147,14 +2148,15 @@ void setup()
         mqttClientName[i] = macAddress[i];
     }
 
-    static String mqttBrokerIp = settings->getMqttBrokerIp("");
-    static String wifiSsid = settings->getWifiSsid();
-    static String wifiPassword = settings->getWifiPassword();
-    static String mqttUserName = settings->getMqttUserName();
-    static String mqttPassword = settings->getMqttPassword();
+    static String mqttBrokerIp = settings->getMqttBrokerIp(MqttBrokerIpFallback);
+    static String wifiSsid = settings->getWifiSsid(ssid);
+    static String wifiPassword = settings->getWifiPassword(password);
+    static String mqttUserName = settings->getMqttUserName(MqttUserName);
+    static String mqttPassword = settings->getMqttPassword(MqttPassword);
 
     mqttClient = new MqttClient(mqttClientName, wifiSsid.c_str(), wifiPassword.c_str(), mqttBrokerIp.c_str(),
-                                settings->getMqttBrokerPort(), mqttUserName.c_str(), mqttPassword.c_str());
+                                settings->getMqttBrokerPort(MqttBrokerPortFallback), mqttUserName.c_str(),
+                                mqttPassword.c_str());
 
     debug("BaseTopic: " + getBaseTopic());
 #endif // USE_MQTT
@@ -2471,7 +2473,7 @@ void loop()
         {
             restart();
         }
-        if (settings->getWifiSsid().length() == 0)
+        if (settings->getWifiSsid(ssid).length() == 0)
         {
             delay(10);
             return;
