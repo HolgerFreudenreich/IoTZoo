@@ -85,6 +85,9 @@ public partial class TopicComponent : ComponentBase
     [Parameter]
     public IReadOnlyDictionary<string, string> ReedContactMessages { get; set; } = new Dictionary<string, string>();
 
+    [Parameter]
+    public IReadOnlyDictionary<string, string> Max7219Messages { get; set; } = new Dictionary<string, string>();
+
     private string? lastLcdPayload;
     private DateTime? lastLcdTimestamp;
     private string? lcdTopic;

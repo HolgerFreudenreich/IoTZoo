@@ -1,0 +1,97 @@
+<div class="max7219-matrix">
+   <svg xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 @PanelWidth @PanelHeight"
+        width="@Width"
+        role="img"
+        aria-label="@AccessibleLabel"
+        style="max-width:100%; height:auto; filter:drop-shadow(0 4px 4px rgba(0,0,0,.25));">
+      <defs>
+         <linearGradient id="@BoardGradientId" x2="0" y2="1">
+            <stop offset="0" stop-color="#0f8c66" />
+            <stop offset="0.5" stop-color="#066342" />
+            <stop offset="1" stop-color="#044d32" />
+         </linearGradient>
+         <linearGradient id="@PinGradientId" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8dbb3" />
+            <stop offset="0.5" stop-color="#a88c55" />
+            <stop offset="1" stop-color="#6c5532" />
+         </linearGradient>
+      </defs>
+
+      <rect x="2" y="2" width="@(PanelWidth - 4)" height="292" rx="10" fill="url(#@BoardGradientId)" stroke="#043b2a" stroke-width="3" />
+      <rect x="14" y="12" width="98" height="272" rx="5" fill="#075f43" stroke="#10936b" stroke-width="1.5" />
+      <g fill="none" stroke="#1ca879" stroke-width="1.4" opacity="0.65">
+         <path d="M 22 24 H 70 V 48 H 99 M 20 70 H 63 V 88 H 102 M 20 222 H 62 V 196 H 102" />
+         <path d="M 24 270 H 67 V 244 H 101 M 44 20 V 280 M 90 16 V 280" />
+      </g>
+      <g fill="#d9ddd5" stroke="#8b9489" stroke-width="1.5">
+         <circle cx="29" cy="27" r="12" /><circle cx="29" cy="269" r="12" />
+      </g>
+      <g fill="#073e2b"><circle cx="29" cy="27" r="6" /><circle cx="29" cy="269" r="6" /></g>
+
+      @if (ShowConnections)
+      {
+         <g class="max7219-module-connections">
+            <rect x="10" y="78" width="24" height="132" rx="2" fill="none" stroke="#c5d2e3" stroke-width="1.5" />
+            <rect x="@(PanelWidth - 34)" y="78" width="24" height="132" rx="2" fill="none" stroke="#c5d2e3" stroke-width="1.5" />
+            @for (int pin = 0; pin < 5; pin++)
+            {
+               <rect x="13" y="@(80 + pin * 26)" width="19" height="24" rx="4" fill="#15191c" />
+               <rect x="-68" y="@(88 + pin * 26)" width="81" height="8" rx="2" fill="#c6cbd0" />
+               <rect x="@(PanelWidth - 32)" y="@(80 + pin * 26)" width="19" height="24" rx="4" fill="#15191c" />
+               <rect x="@(PanelWidth - 13)" y="@(88 + pin * 26)" width="81" height="8" rx="2" fill="#c6cbd0" />
+            }
+         </g>
+         <g font-family="monospace" font-size="11" font-weight="700" fill="#bde8cf" dominant-baseline="middle">
+            <text x="39" y="92">VCC</text><text x="39" y="118">GND</text><text x="39" y="144">DIN</text><text x="39" y="170">CS</text><text x="39" y="196">CLK</text>
+            <text x="@(PanelWidth - 42)" y="92" text-anchor="end">VCC</text><text x="@(PanelWidth - 42)" y="118" text-anchor="end">GND</text><text x="@(PanelWidth - 42)" y="144" text-anchor="end">DOUT</text><text x="@(PanelWidth - 42)" y="170" text-anchor="end">CS</text><text x="@(PanelWidth - 42)" y="196" text-anchor="end">CLK</text>
+         </g>
+      }
+
+      <rect x="80.2" y="38" width="48" height="220" rx="3" fill="#121513" stroke="#030503" stroke-width="2" />
+      <g font-family="monospace" font-size="11" font-weight="700" fill="#e9e4d4" text-anchor="middle">
+         <g><text x="104.2" y="0" transform="translate(0 105) rotate(90 104.2 0)">MAX 7219</text></g>
+      </g>
+      @for (int pin = 0; pin < 12; pin++)
+      {
+         double y = 43 + pin * 18;
+         <g fill="#c6cbd0" stroke="#777d81" stroke-width="0.6">
+            <rect x="69.2" y="@y" width="12" height="7" rx="1" /><rect x="127.2" y="@y" width="12" height="7" rx="1" />
+         </g>
+      }
+      <circle cx="104.2" cy="49" r="4" fill="#343936" stroke="#777d78" />
+
+      @for (int display = 0; display < NumberOfDisplays; display++)
+      {
+         int displayX = 146 + display * 256;
+         <rect x="@displayX" y="14" width="256" height="268" rx="7" fill="#101310" stroke="#030503" stroke-width="3" />
+      }
+
+      @for (int row = 0; row < 8; row++)
+      {
+         @for (int column = 0; column < ColumnCount; column++)
+         {
+            int x = 153 + column * 32;
+            int y = 15 + row * 33;
+            bool isOn = Pixels[row, column];
+            <g class="max7219-dot" data-row="@row" data-col="@column" data-state="@(isOn ? "on" : "off")" data-color="@NormalizedLedColor">
+               <circle cx="@(x + 11)" cy="@(y + 11)" r="13" fill="#343733" stroke="#050605" stroke-width="1.5" />
+               @if (isOn)
+               {
+                  <circle cx="@(x + 11)" cy="@(y + 11)" r="10.5" fill="@NormalizedLedColor" stroke="@LedHighlightColor" stroke-width="1.5" />
+                  <circle cx="@(x + 7.5)" cy="@(y + 7)" r="3.2" fill="@LedHighlightColor" opacity="0.78" />
+               }
+               else
+               {
+                  <circle cx="@(x + 11)" cy="@(y + 11)" r="10.5" fill="#c8c9c5" stroke="#e4e5df" stroke-width="0.7" />
+                  <circle cx="@(x + 7.5)" cy="@(y + 7)" r="3" fill="#ffffff" opacity="0.35" />
+               }
+            </g>
+         }
+      }
+   </svg>
+   @if (errorMessage is not null)
+   {
+      <div role="alert" style="color:var(--mud-palette-error)">@errorMessage</div>
+   }
+</div>

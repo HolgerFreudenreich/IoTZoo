@@ -65,6 +65,71 @@ public class DashboardGaugeFontSizeTests
         Assert.Contains("Temperature C", html);
     }
 
+    [Fact]
+    public async Task RepeatedTopicRendersEachInstancesSettings()
+    {
+        const string topic = "test/topic";
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMudServices();
+        services.AddSingleton(Mock.Of<IJSRuntime>());
+        services.AddSingleton<NavigationManager, TestNavigationManager>();
+        services.AddSingleton(Mock.Of<IDialogService>());
+        services.AddSingleton(Mock.Of<IDataTransferService>());
+        services.AddSingleton(Mock.Of<ITopicHistoryCrudService>());
+        services.AddSingleton(Mock.Of<IKnownTopicsCrudService>());
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var entries = new List<DashboardPageBase.DashboardEntry>
+        {
+            new(new DashboardItem { DashboardItemId = 11, DisplayType = TopicDisplayType.Text, FontSize = 17 }, topic, "Sensor"),
+            new(new DashboardItem { DashboardItemId = 12, DisplayType = TopicDisplayType.Gauge, FontSize = 25,
+                GaugeSettings = new GaugeSettings { Label = "Second gauge", Unit = "C" } }, topic, "Sensor")
+        };
+        string html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(DashboardPage.Entries)] = entries,
+                [nameof(DashboardPage.Messages)] = new Dictionary<string, string> { [topic] = "42" }
+            });
+            return (await renderer.RenderComponentAsync<DashboardPage>(parameters)).ToHtmlString();
+        });
+        Assert.Contains("font-size:17px", html);
+        Assert.Contains("font-size:25px; --rz-gauge-scale-font-size:25px", html);
+        Assert.Contains("Second gauge C", html);
+    }
+
+    [Fact]
+    public async Task RepeatedTopicActionsUseItemIdentity()
+    {
+        var first = new DashboardItem { DashboardItemId = 1, FontSize = 14 };
+        var second = new DashboardItem { DashboardItemId = 2, FontSize = 20, GaugeSettings = new GaugeSettings { Label = "original" } };
+        var page = new DashboardHarness();
+        page.SetEntries([new(first, "test/topic", null), new(second, "test/topic", null)]);
+        int deleted = 0;
+        (int SourceId, int TargetId) moved = default;
+        page.SetCallbacks(id => deleted = id, ids => moved = ids);
+        page.Initialize();
+        await page.DeleteSecond();
+        await page.MoveSecond();
+        Assert.Equal(2, deleted);
+        Assert.Equal((2, 1), moved);
+    }
+
+    private sealed class DashboardHarness : DashboardPageBase
+    {
+        public void SetEntries(IReadOnlyList<DashboardEntry> entries) => Entries = entries;
+        public void SetCallbacks(Action<int> delete, Action<(int SourceId, int TargetId)> reorder)
+        {
+            OnDeleteItem = EventCallback.Factory.Create(new object(), delete);
+            OnItemReordered = EventCallback.Factory.Create(new object(), reorder);
+        }
+        public void Initialize() => OnParametersSet();
+        public Task DeleteSecond() => DeleteTopic(TopicItems[1]);
+        public Task MoveSecond() => MoveTopic(1, 0);
+    }
+
     private sealed class TestNavigationManager : NavigationManager
     {
         public TestNavigationManager() => Initialize("http://localhost/", "http://localhost/");

@@ -67,6 +67,27 @@ namespace IotZoo.Pages
         protected void RotateEncoder(int direction) => RotaryValue = (int)Math.Clamp((long)RotaryValue + direction, int.MinValue, int.MaxValue);
         protected void PressEncoder() => RotaryPressCount++;
 
+        protected static readonly string[] Max7219HPattern = ["01000010", "01000010", "01000010", "01111110", "01111110", "01000010", "01000010", "01000010"];
+        protected static readonly string[] Max7219IPattern = ["00111100", "00111100", "00011000", "00011000", "00011000", "00011000", "00111100", "00111100"];
+        protected string? Max7219SetPointPayload { get; private set; }
+        protected DateTime? Max7219SetPointTimestamp { get; private set; }
+        protected string Max7219LedColor { get; set; } = "#FF3B24";
+        protected string? Max7219ClearPayload { get; private set; }
+        protected DateTime? Max7219ClearTimestamp { get; private set; }
+
+        protected void SetMax7219TestPoint()
+        {
+            Max7219SetPointPayload = "{\"row\":2,\"col\":3,\"on\":true}";
+            Max7219SetPointTimestamp = DateTime.UtcNow;
+        }
+
+        protected void ClearMax7219Test()
+        {
+            Max7219SetPointPayload = null;
+            Max7219ClearPayload = "{}";
+            Max7219ClearTimestamp = DateTime.UtcNow;
+        }
+
         protected string RgbPanelPayload { get; } = System.Text.Json.JsonSerializer.Serialize(new
         {
             brightness = 255,

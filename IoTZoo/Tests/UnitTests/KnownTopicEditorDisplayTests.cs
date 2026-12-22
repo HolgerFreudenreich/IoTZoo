@@ -44,7 +44,7 @@ public class KnownTopicEditorDisplayTests
         dashboardService.Setup(service => service.GetDashboards()).ReturnsAsync([dashboard]);
         var itemsService = new Mock<IDashboardItemsCrudService>();
         itemsService.Setup(service => service.GetDashboardItemsByKnownTopicId(1))
-            .ReturnsAsync([new DashboardItem { DashboardId = 1, KnownTopicId = 1, DisplayType = displayType }]);
+            .ReturnsAsync([new DashboardItem { DashboardItemId = 1, DashboardId = 1, KnownTopicId = 1, DisplayType = displayType }]);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMudServices();
@@ -173,13 +173,91 @@ public class KnownTopicEditorDisplayTests
         Assert.Null(new DashboardItem { SettingsJson = item.SettingsJson }.GaugeSettings.Width);
     }
 
+    [Fact]
+    public async Task EditorLabelsRepeatedDashboardEntriesWithTheirDisplayTypes()
+    {
+        var dashboard = new Dashboard { DashboardId = 1, DashboardName = "Test dashboard" };
+        var dashboardService = new Mock<IDashboardCrudService>();
+        dashboardService.Setup(service => service.GetDashboards()).ReturnsAsync([dashboard]);
+        var itemsService = new Mock<IDashboardItemsCrudService>();
+        itemsService.Setup(service => service.GetDashboardItemsByKnownTopicId(1)).ReturnsAsync([
+            new DashboardItem { DashboardItemId = 11, DashboardId = 1, KnownTopicId = 1, DisplayType = TopicDisplayType.Text },
+            new DashboardItem { DashboardItemId = 12, DashboardId = 1, KnownTopicId = 1, DisplayType = TopicDisplayType.Gauge }
+        ]);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMudServices();
+        services.AddSingleton(Mock.Of<IJSRuntime>());
+        services.AddSingleton(Mock.Of<IHashingService>());
+        services.AddSingleton(Mock.Of<IDataTransferService>());
+        services.AddSingleton(Mock.Of<IKnownTopicsCrudService>());
+        services.AddSingleton(dashboardService.Object);
+        services.AddSingleton(itemsService.Object);
+        services.AddSingleton<NavigationManager, TestNavigationManager>();
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        string html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var output = await renderer.RenderComponentAsync<MudDialogProvider>();
+            var parameters = new DialogParameters { [nameof(KnownTopicEditorBase.KnownTopic)] = new KnownTopic { KnownTopicId = 1 } };
+            await provider.GetRequiredService<IDialogService>().ShowAsync<KnownTopicEditor>("Edit Known Topic", parameters);
+            return output.ToHtmlString();
+        });
+        Assert.Equal(2, html.Split("Test dashboard (Text)").Length - 1);
+        Assert.Equal(2, html.Split("Test dashboard (Gauge)").Length - 1);
+        Assert.Contains("Gauge type", html);
+    }
+
+    [Fact]
+    public void RepeatedDashboardItemsAreEditedAndRemovedIndependently()
+    {
+        var first = new DashboardItem { DashboardId = 1, DisplayType = TopicDisplayType.Text };
+        var second = new DashboardItem { DashboardId = 1, DisplayType = TopicDisplayType.Gauge };
+        var editor = new TestKnownTopicEditor(first, second);
+        editor.SetDisplayLabel(2, "second");
+        Assert.Null(first.GaugeSettings.DisplayLabel);
+        Assert.Equal("second", second.GaugeSettings.DisplayLabel);
+        editor.Remove(1);
+        Assert.Same(second, Assert.Single(editor.Items));
+    }
+
+    [Fact]
+    public async Task DashboardSelectionCanAddTheSameOptionTwiceAndRemoveOneOccurrence()
+    {
+        var dashboard = new Dashboard { DashboardId = 1, DashboardName = "Test dashboard" };
+        var editor = new TestKnownTopicEditor();
+        editor.SetDashboards(dashboard);
+        await editor.SelectSameDashboardTwice();
+        var items = editor.Items.ToList();
+        Assert.Equal(2, items.Count);
+        Assert.NotSame(items[0], items[1]);
+        items[0].DisplayType = TopicDisplayType.Gauge;
+        items[1].FontSize = 23;
+        editor.RemoveFirstSelection();
+        var remaining = Assert.Single(editor.Items);
+        Assert.Same(items[1], remaining);
+        Assert.Equal(23, remaining.FontSize);
+        Assert.Equal(TopicDisplayType.Text, remaining.DisplayType);
+    }
+
     private sealed class TestKnownTopicEditor : KnownTopicEditorBase
     {
         public TestKnownTopicEditor(params DashboardItem[] items)
         {
-            SelectedDashboardItems = items.ToDictionary(item => item.DashboardId);
+            KnownTopic = new KnownTopic { KnownTopicId = 1 };
+            SelectedDashboardItems = items.Select((item, index) => (item, key: index + 1)).ToDictionary(entry => entry.key, entry => entry.item);
         }
 
+        public IEnumerable<DashboardItem> Items => SelectedDashboardItems.Values;
+        public void SetDashboards(params Dashboard[] dashboards) => Dashboards = dashboards.ToList();
+        public async Task SelectSameDashboardTwice()
+        {
+            var selection = (await SearchDashboards("", CancellationToken.None)).Single();
+            OnDashboardsChanged([selection]);
+            OnDashboardsChanged([selection, selection]);
+        }
+        public void RemoveFirstSelection() => OnDashboardsChanged(SelectedDashboards.Skip(1).ToList());
+        public void Remove(int key) => RemoveDashboardItem(key);
         public void SetLeadingZeros(int id, bool value) => OnGaugeSettingsChanged(id, settings => settings.LeadingZeros = value);
         public void SetShowConnections(int id, bool value) => OnGaugeSettingsChanged(id, settings => settings.ShowConnections = value);
         public void SetWidth(int id, int? value) => OnGaugeSettingsChanged(id, settings => settings.Width = value);

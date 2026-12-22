@@ -71,45 +71,57 @@ public class DashboardItemsDatabaseService : DataServiceBase, IDashboardItemsCru
       }
    }
 
-    public async Task SaveDashboardsForKnownTopic(int knownTopicId, IReadOnlyDictionary<int, DashboardItem> dashboardItems)
-   {
-      try
-      {
-         var existing = await GetDashboardItemsByKnownTopicId(knownTopicId);
+    public async Task SaveDashboardsForKnownTopic(int knownTopicId, IReadOnlyCollection<DashboardItem> dashboardItems)
+    {
+       try
+       {
+          var existing = await GetDashboardItemsByKnownTopicId(knownTopicId);
+          var existingById = existing.ToDictionary(item => item.DashboardItemId);
+          var retainedIds = dashboardItems.Where(item => item.DashboardItemId > 0).Select(item => item.DashboardItemId).ToHashSet();
+          if (dashboardItems.Any(item => item.DashboardItemId < 0) ||
+              retainedIds.Count != dashboardItems.Count(item => item.DashboardItemId > 0) ||
+              retainedIds.Any(id => !existingById.ContainsKey(id)))
+          {
+             throw new InvalidOperationException("Dashboard assignments contain invalid item IDs.");
+          }
 
-         foreach (var item in existing.Where(item => !dashboardItems.ContainsKey(item.DashboardId)))
-         {
-            await Delete(item);
-         }
+          using var transaction = Db.BeginTransaction();
+          foreach (var item in existing.Where(item => !retainedIds.Contains(item.DashboardItemId)))
+          {
+             await Db.ExecuteAsync(DeleteSql, item, transaction);
+          }
 
-         foreach (var item in existing.Where(item => dashboardItems.ContainsKey(item.DashboardId)))
-         {
-            var wanted = dashboardItems[item.DashboardId];
-            item.DisplayType = wanted.DisplayType;
-            item.FontSize = wanted.FontSize;
-            item.SettingsJson = wanted.SettingsJson;
-            await Update(item);
-         }
+          foreach (var wanted in dashboardItems.Where(item => item.DashboardItemId > 0))
+          {
+             var item = existingById[wanted.DashboardItemId];
+             item.DisplayType = wanted.DisplayType;
+             item.FontSize = wanted.FontSize;
+             item.SettingsJson = wanted.SettingsJson;
+             await Db.ExecuteAsync(UpdateSql, item, transaction);
+          }
 
-         foreach (var (dashboardId, wanted) in dashboardItems.Where(entry => !existing.Any(item => item.DashboardId == entry.Key)))
-         {
-            await Insert(new DashboardItem
-            {
-               DashboardId = dashboardId,
-               KnownTopicId = knownTopicId,
-               DisplayType = wanted.DisplayType,
-               FontSize = wanted.FontSize,
-               SettingsJson = wanted.SettingsJson,
-               IndexInDashboard = wanted.IndexInDashboard
-            });
-         }
-      }
-      catch (Exception exception)
-      {
-         Logger.LogError(exception, $"{MethodBase.GetCurrentMethod()} failed!");
-         throw;
-      }
-   }
+          foreach (var wanted in dashboardItems.Where(item => item.DashboardItemId == 0))
+          {
+             int nextIndex = await Db.ExecuteScalarAsync<int>($"select coalesce(max(index_in_dashboard), -1) + 1 from {FullQualifiedTableName} where dashboard_id = @DashboardId;", wanted, transaction);
+             var item = new DashboardItem
+             {
+                DashboardId = wanted.DashboardId,
+                KnownTopicId = knownTopicId,
+                DisplayType = wanted.DisplayType,
+                FontSize = wanted.FontSize,
+                SettingsJson = wanted.SettingsJson,
+                IndexInDashboard = nextIndex
+             };
+             await Db.QuerySingleAsync<int>(InsertSql, item, transaction);
+          }
+          transaction.Commit();
+       }
+       catch (Exception exception)
+       {
+          Logger.LogError(exception, $"{MethodBase.GetCurrentMethod()} failed!");
+          throw;
+       }
+    }
 
    public async Task<DashboardItem?> GetDashboardItemById(int dashboardItemId)
    {

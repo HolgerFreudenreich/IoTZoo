@@ -25,4 +25,5 @@ public enum TopicDisplayType
     ToggleButton,
     ButtonMatrix,
     ReedContact,
+    Max7219,
 }

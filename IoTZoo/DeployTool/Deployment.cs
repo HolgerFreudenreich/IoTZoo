@@ -10,6 +10,7 @@
 // (c) 2025 - 2026 Holger Freudenreich under the MIT license
 // --------------------------------------------------------------------------------------------------------------------
 
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -22,11 +23,11 @@ namespace DeployTool;
 
 public sealed class Deployment(string address, string user, string password, SourceFiles files, ILogger? logger = null)
 {
+    private readonly string validatedAddress = ValidateAddress(address);
     private readonly string validatedUser = ValidateUser(user);
     private string Target => $"/home/{validatedUser}/Public";
     private readonly string stageId = Guid.NewGuid().ToString("N");
     private string stage => $"{Target}/.deploytool-{stageId}";
-    private readonly HostKeyVerifier hostKeys = new(address);
     private readonly ILogger logger = logger ?? Log.Logger;
 
     public async Task RunAsync(bool transferFirmware)
@@ -35,15 +36,31 @@ public sealed class Deployment(string address, string user, string password, Sou
         var firmware = files.List("Esp32Client");
         ValidateInputs(application, firmware);
 
-        logger.Information("Connecting to Raspberry Pi {Address} as {User}", address, validatedUser);
-        using var ssh = new SshClient(address, validatedUser, password);
+        var hostKeys = new HostKeyVerifier(validatedAddress);
+        logger.Information("Connecting to Raspberry Pi {Address} as {User}", validatedAddress, validatedUser);
+        using var ssh = new SshClient(validatedAddress, validatedUser, password);
         ssh.HostKeyReceived += hostKeys.Verify;
         ssh.Connect();
-        using var sftp = new SftpClient(address, validatedUser, password);
+        using var sftp = new SftpClient(validatedAddress, validatedUser, password);
         sftp.HostKeyReceived += hostKeys.Verify;
         sftp.Connect();
         logger.Information("SSH and SFTP connections established");
         await RunWorkflowAsync(transferFirmware, application, firmware, new SshSession(this, ssh, sftp, files));
+    }
+
+    public static string ValidateAddress(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+            throw new ArgumentException("Please enter a valid hostname or IP address.", nameof(address));
+
+        address = address.Trim();
+        if (IPAddress.TryParse(address, out var ipAddress))
+            return ipAddress.ToString();
+
+        if (Uri.CheckHostName(address) == UriHostNameType.Dns)
+            return address;
+
+        throw new ArgumentException("Please enter a valid hostname or IP address.", nameof(address));
     }
 
     private static string ValidateUser(string user)
@@ -54,21 +71,56 @@ public sealed class Deployment(string address, string user, string password, Sou
         return user;
     }
 
+    public const string DockerPreflightScript = """
+        set -eu
+        if ! command -v docker >/dev/null 2>&1; then
+            echo 'Docker not found; installing Docker using the official installation script.'
+            command -v curl >/dev/null 2>&1 || exit 71
+            installer="$(mktemp)" || exit 73
+            trap 'rm -f -- "$installer"' EXIT
+            curl -fsSL https://get.docker.com -o "$installer" || exit 73
+            sh "$installer" || exit 73
+            command -v docker >/dev/null 2>&1 || exit 74
+        fi
+        docker compose version >/dev/null || exit 72
+        docker info >/dev/null || exit 75
+        """;
+
     public async Task RunWorkflowAsync(bool transferFirmware, IReadOnlyList<string> application,
         IReadOnlyList<string> firmware, IDeploymentSession session)
     {
-        if (ShouldTransferFirmware(transferFirmware, firmware, file => session.Exists($"{Target}/{file}")) && !transferFirmware)
-        {
-            transferFirmware = true;
-            Console.WriteLine("Firmware on the Pi is missing or incomplete; Esp32Client will be transferred.");
-        }
-
         var prepared = false;
         var deploymentStarted = false;
-        var phase = "Preparation";
-        logger.Information("Deployment started; transfer firmware: {TransferFirmware}; staging directory: {Stage}", transferFirmware, stage);
+        var phase = "Docker check";
         try
         {
+            logger.Information("Checking Docker and Docker Compose; Docker will be installed if missing");
+            try
+            {
+                await session.SudoAsync(DockerPreflightScript);
+            }
+            catch (RemoteCommandException ex) when (ex.ExitSignal is null && ex.ExitStatus is 71 or 72 or 73 or 74 or 75)
+            {
+                var detail = ex.ExitStatus switch
+                {
+                    71 => "Docker is missing and curl is required to download its installer.",
+                    72 => "Docker Compose is not installed or cannot be run by sudo.",
+                    73 => "Docker installation failed. Check the preceding remote output for details; the system may have been partially changed.",
+                    74 => "Docker installation finished but docker is still unavailable in sudo's PATH.",
+                    75 => "Docker is installed but its daemon is not accessible to sudo. Check that the Docker service is running.",
+                    _ => throw new InvalidOperationException("Unexpected Docker preflight status.")
+                };
+                throw new InvalidOperationException($"{detail} See https://docs.docker.com/engine/install/ and retry after correcting the problem.", ex);
+            }
+
+            if (ShouldTransferFirmware(transferFirmware, firmware, file => session.Exists($"{Target}/{file}")) && !transferFirmware)
+            {
+                transferFirmware = true;
+                Console.WriteLine("Firmware on the Pi is missing or incomplete; Esp32Client will be transferred.");
+            }
+
+            phase = "Preparation";
+            logger.Information("Deployment started; transfer firmware: {TransferFirmware}; staging directory: {Stage}", transferFirmware, stage);
             logger.Information("Preparing target directory");
             await session.SudoAsync($"set -eu; mkdir -p '{Target}'; mkdir '{stage}'; chown '{validatedUser}' '{stage}'; chmod 700 '{stage}'");
             prepared = true;
@@ -82,12 +134,10 @@ public sealed class Deployment(string address, string user, string password, Sou
             }
             session.UploadIgnore();
 
-            phase = "Docker check and configuration backup";
-            logger.Information("Checking Docker and backing up existing configuration");
+            phase = "Configuration backup";
+            logger.Information("Backing up existing configuration");
             await session.SudoAsync($"""
                 set -eu
-                command -v docker >/dev/null
-                docker compose version >/dev/null
                 test ! -L '{Target}/IoTZoo'
                 test ! -L '{Target}/Esp32Client'
                 test ! -L '{Target}/IoTZoo/.env'
@@ -233,7 +283,7 @@ public sealed class Deployment(string address, string user, string password, Sou
         var stderr = PumpAsync(command.ExtendedOutputStream, LogEventLevel.Warning);
         await Task.WhenAll(execution, stdout, stderr);
         if (command.ExitStatus != 0)
-            throw new InvalidOperationException($"Remote command failed (status {command.ExitStatus?.ToString() ?? "unknown"}, signal {command.ExitSignal ?? "none"}).");
+            throw new RemoteCommandException(command.ExitStatus, command.ExitSignal);
     }
 
     private async Task PumpAsync(Stream stream, LogEventLevel level)
@@ -265,6 +315,13 @@ public interface IDeploymentSession
     void Upload(IReadOnlyList<string> paths);
     void UploadIgnore();
     Task SudoAsync(string script);
+}
+
+public sealed class RemoteCommandException(int? exitStatus, string? exitSignal)
+    : InvalidOperationException($"Remote command failed (status {exitStatus?.ToString() ?? "unknown"}, signal {exitSignal ?? "none"}).")
+{
+    public int? ExitStatus { get; } = exitStatus;
+    public string? ExitSignal { get; } = exitSignal;
 }
 
 public sealed class HostKeyVerifier

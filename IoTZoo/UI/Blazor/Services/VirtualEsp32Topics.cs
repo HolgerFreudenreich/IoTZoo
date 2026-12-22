@@ -98,6 +98,23 @@ public static class VirtualEsp32Topics
             });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                      string.Equals(device.DeviceType, "MAX7219", StringComparison.OrdinalIgnoreCase))
+                  .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic
+            {
+                Topic = $"{baseTopic}/max7219/{index}/setPoint",
+                Description = "Set a point on the MAX7219 dot matrix: {\"row\":0,\"col\":1,\"on\":true}",
+                MessageDirection = MessageDirection.Outbound
+            });
+            topics.Add(new KnownTopic
+            {
+                Topic = $"{baseTopic}/max7219/{index}/clear",
+                Description = "Clear the MAX7219 dot matrix.",
+                MessageDirection = MessageDirection.Outbound
+            });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                       string.Equals(device.DeviceType, "OLED_SSD1306", StringComparison.OrdinalIgnoreCase))
                   .Select(device => device.DeviceIndex!.Value).Distinct())
         {

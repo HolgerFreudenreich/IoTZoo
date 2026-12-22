@@ -34,8 +34,7 @@ public class KnownTopicEditorBase : EditorBase
       if (KnownTopic.KnownTopicId > 0)
       {
          var dashboardItems = await DashboardItemsService.GetDashboardItemsByKnownTopicId(KnownTopic.KnownTopicId);
-         SelectedDashboards = Dashboards.Where(dashboard => dashboardItems.Any(item => item.DashboardId == dashboard.DashboardId)).ToList();
-         SelectedDashboardItems = dashboardItems.ToDictionary(item => item.DashboardId, item => item);
+         SelectedDashboardItems = dashboardItems.ToDictionary(item => item.DashboardItemId, item => item);
       }
 
       await base.OnInitializedAsync();
@@ -62,51 +61,79 @@ public class KnownTopicEditorBase : EditorBase
       set;
    } = null!;
 
+   protected record DashboardSelection(Dashboard Dashboard, DashboardItem Item);
+
    protected List<Dashboard> Dashboards { get; set; } = new();
 
-   protected List<Dashboard> SelectedDashboards { get; set; } = new();
+   protected List<DashboardSelection> SelectedDashboards => SelectedDashboardItems.Values
+      .Select(item => new DashboardSelection(Dashboards.First(dashboard => dashboard.DashboardId == item.DashboardId), item))
+      .ToList();
 
    protected Dictionary<int, DashboardItem> SelectedDashboardItems { get; set; } = new();
+
+   private int nextNewItemKey = -1;
 
    protected override async Task Cancel()
    {
       await Cancel(KnownTopic);
    }
 
-   protected Task<IEnumerable<Dashboard>> SearchDashboards(string value, CancellationToken token)
+   protected Task<IEnumerable<DashboardSelection>> SearchDashboards(string value, CancellationToken token)
    {
-      IEnumerable<Dashboard> result = string.IsNullOrWhiteSpace(value)
+      var dashboards = string.IsNullOrWhiteSpace(value)
          ? Dashboards
          : Dashboards.Where(dashboard => dashboard.DashboardName.Contains(value, StringComparison.OrdinalIgnoreCase));
-      return Task.FromResult(result);
+      return Task.FromResult(dashboards.Select(dashboard => new DashboardSelection(dashboard,
+         new DashboardItem { DashboardId = dashboard.DashboardId, KnownTopicId = KnownTopic.KnownTopicId })));
    }
 
-   protected void OnDashboardsChanged(List<Dashboard> dashboards)
+   protected string DashboardSelectionName(DashboardSelection selection)
    {
-      SelectedDashboards = dashboards;
-      foreach (var dashboard in dashboards.Where(dashboard => !SelectedDashboardItems.ContainsKey(dashboard.DashboardId)))
+      return SelectedDashboardItems.Values.Count(item => item.DashboardId == selection.Dashboard.DashboardId) > 1
+         ? $"{selection.Dashboard.DashboardName} ({selection.Item.DisplayType})"
+         : selection.Dashboard.DashboardName;
+   }
+
+   protected void OnDashboardsChanged(List<DashboardSelection> selections)
+   {
+      foreach (var key in SelectedDashboardItems.Where(entry => selections.All(selection => !ReferenceEquals(selection.Item, entry.Value))).Select(entry => entry.Key).ToList())
       {
-         SelectedDashboardItems[dashboard.DashboardId] = new DashboardItem { DashboardId = dashboard.DashboardId, KnownTopicId = KnownTopic.KnownTopicId };
+         SelectedDashboardItems.Remove(key);
       }
-      foreach (var dashboardId in SelectedDashboardItems.Keys.Where(id => dashboards.All(dashboard => dashboard.DashboardId != id)).ToList())
+      var seenItems = new HashSet<DashboardItem>();
+      foreach (var selection in selections)
       {
-         SelectedDashboardItems.Remove(dashboardId);
+         var item = selection.Item;
+         if (!seenItems.Add(item))
+         {
+            item = new DashboardItem { DashboardId = selection.Dashboard.DashboardId, KnownTopicId = KnownTopic.KnownTopicId };
+            seenItems.Add(item);
+         }
+         if (SelectedDashboardItems.Values.All(existing => !ReferenceEquals(existing, item)))
+         {
+            SelectedDashboardItems.Add(nextNewItemKey--, item);
+         }
       }
    }
 
-   protected void OnDisplayTypeChanged(int dashboardId, TopicDisplayType displayType)
+   protected void RemoveDashboardItem(int key)
    {
-      SelectedDashboardItems[dashboardId].DisplayType = displayType;
+      SelectedDashboardItems.Remove(key);
    }
 
-   protected void OnFontSizeChanged(int dashboardId, int fontSize)
+   protected void OnDisplayTypeChanged(int itemKey, TopicDisplayType displayType)
    {
-      SelectedDashboardItems[dashboardId].FontSize = fontSize;
+      SelectedDashboardItems[itemKey].DisplayType = displayType;
    }
 
-   protected void OnGaugeSettingsChanged(int dashboardId, Action<GaugeSettings> change)
+   protected void OnFontSizeChanged(int itemKey, int fontSize)
    {
-      var item = SelectedDashboardItems[dashboardId];
+      SelectedDashboardItems[itemKey].FontSize = fontSize;
+   }
+
+   protected void OnGaugeSettingsChanged(int itemKey, Action<GaugeSettings> change)
+   {
+      var item = SelectedDashboardItems[itemKey];
       var settings = item.GaugeSettings;
       change(settings);
       item.GaugeSettings = settings;
@@ -140,6 +167,11 @@ public class KnownTopicEditorBase : EditorBase
                KnownTopic.KnownTopicId = existingKnownTopic.KnownTopicId;
                IsNewRecord = false;
                KnownTopic.MessageDirection = MessageDirection.Internal;
+               var existingItems = await DashboardItemsService.GetDashboardItemsByKnownTopicId(KnownTopic.KnownTopicId);
+               foreach (var item in existingItems)
+               {
+                  SelectedDashboardItems.Add(item.DashboardItemId, item);
+               }
             }
          }
       }
@@ -159,7 +191,7 @@ public class KnownTopicEditorBase : EditorBase
          }
 
          await KnownTopicsService.Save(KnownTopic);
-         await DashboardItemsService.SaveDashboardsForKnownTopic(KnownTopic.KnownTopicId, SelectedDashboardItems);
+         await DashboardItemsService.SaveDashboardsForKnownTopic(KnownTopic.KnownTopicId, SelectedDashboardItems.Values.ToList());
          MudDialog.Close(DialogResult.Ok(KnownTopic));
       }
       catch (Exception ex)

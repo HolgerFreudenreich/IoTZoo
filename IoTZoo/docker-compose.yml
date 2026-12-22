@@ -25,9 +25,9 @@ services:
     depends_on:
       - iotzoo
     environment:
-      IOTZOO_HOST: ${IOTZOO_HOST:-raspberrypi.local}
+      IOTZOO_HOST: ${IOTZOO_HOST:-pi5}
     ports:
-      - "8443:443"
+      - "8080:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - iotzoo_caddy_data:/data

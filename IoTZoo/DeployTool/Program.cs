@@ -10,6 +10,7 @@
 // (c) 2025 - 2026 Holger Freudenreich under the MIT license
 // --------------------------------------------------------------------------------------------------------------------
 
+using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -48,9 +49,8 @@ try
 
     var root = SourceFiles.FindRepository(Environment.CurrentDirectory, AppContext.BaseDirectory);
     Console.WriteLine($"Source directory: {root}{Environment.NewLine}");
-    Console.Write("Raspberry Pi IP address: ");
-    if (!IPAddress.TryParse(Console.ReadLine()?.Trim(), out var address))
-        throw new InvalidOperationException("Please enter a valid IP address.");
+    Console.Write("Raspberry Pi hostname or IP address: ");
+    var address = Deployment.ValidateAddress(Console.ReadLine() ?? string.Empty);
 
     Console.Write("SSH username: ");
     var user = Console.ReadLine()?.Trim();
@@ -69,14 +69,21 @@ try
 
     var files = new SourceFiles(root);
     var deployment = new Deployment(address.ToString(), user, password, files);
+    var stopwatch = Stopwatch.StartNew();
     await deployment.RunAsync(transferFirmware);
+    stopwatch.Stop();
+    var duration = stopwatch.Elapsed;
     Log.Information("Deployment completed successfully");
     Console.WriteLine("Deployment completed. Docker Compose started successfully.");
+    Console.WriteLine($"Deployment duration: {(long)duration.TotalHours:00}:{duration.Minutes:00}:{duration.Seconds:00} (hours:minutes:seconds)");
+    var urlAddress = IPAddress.TryParse(address, out var parsedAddress) && parsedAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+        ? $"[{address}]"
+        : address;
     var previousColor = Console.ForegroundColor;
     try
     {
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"Application URL: http://{address}:8085");
+        Console.WriteLine($"Application URL: http://{urlAddress}:8085");
     }
     finally
     {
