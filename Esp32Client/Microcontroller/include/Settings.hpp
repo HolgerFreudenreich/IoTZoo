@@ -100,11 +100,11 @@ namespace IotZoo
                                       unsigned short mqttBrokerPort, const String& mqttUserName, const String& mqttPassword,
                                       const String& namespaceName, const String& projectName);
 
-        String getWifiSsid();
-        String getWifiPassword();
-        unsigned short getMqttBrokerPort();
-        String getMqttUserName();
-        String getMqttPassword();
+        String getWifiSsid(const String& fallbackValue = "");
+        String getWifiPassword(const String& fallbackValue = "");
+        unsigned short getMqttBrokerPort(unsigned short fallbackValue = 1883);
+        String getMqttUserName(const String& fallbackValue = "");
+        String getMqttPassword(const String& fallbackValue = "");
 
         /// @brief Sets the Namespace Name. This is a prefix of every MQTT Topic. <NamespaceName>/<ProjectName>/
         /// @param namespaceName
@@ -123,7 +123,7 @@ namespace IotZoo
         void setIntervalTemperatureSensorsMillis(long interval);
 
       protected:
-        String getProvisioningValue(const char* key);
+        String getProvisioningValue(const char* key, const String& fallbackValue = "");
 
         Preferences preferences;
     };
