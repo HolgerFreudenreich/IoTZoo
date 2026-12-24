@@ -61,5 +61,18 @@ public class ExampleProjects05WiringTests
             Assert.StartsWith($"M 617 {213 + i * 28} ", d);
             Assert.EndsWith($" 702 {espY[i]}", d);
         }
+
+        Assert.Equal("0 0 960 1380", (string?)diagram.Attribute("viewBox"));
+        string[] flowSteps = ["timer-broker", "broker-rule1", "rule1-api", "api-rule1", "rule1-broker", "broker-rule2", "rule2-broker", "broker-esp32", "esp32-lcd"];
+        foreach (string step in flowSteps)
+        {
+            Assert.Single(diagram.Descendants(ns + "path"), path => (string?)path.Attribute("data-flow") == step);
+        }
+        string[] flowLabels = ["IoTZoo timer", "RuleEngine: Rule 1", "Tankerkönig API", "RuleEngine: Rule 2", "ESP32", "I²C LCD"];
+        foreach (string label in flowLabels)
+        {
+            Assert.Contains(diagram.Descendants(ns + "text"), text => text.Value == label);
+        }
+        Assert.Equal(3, diagram.Descendants(ns + "text").Count(text => text.Value == "MQTT Broker"));
     }
 }

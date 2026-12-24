@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="900" style="width: 900px; max-width: 100%; height: auto;" role="img" aria-labelledby="@TitleId @DescriptionId">
+   <title id="@TitleId">@Title</title>
+   <desc id="@DescriptionId">@Description</desc>
+   <rect width="960" height="600" rx="8" fill="#fff" />
+   <text x="480" y="38" fill="#202b3a" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle">@Title</text>
+   <defs>
+      <marker id="@ArrowId" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+         <path d="M 0 0 L 10 5 L 0 10 Z" fill="#006991" />
+      </marker>
+   </defs>
+   <g fill="#202b3a" stroke="#687d96" stroke-width="2">
+      <rect x="25" y="75" width="240" height="112" rx="12" />
+      <rect x="360" y="75" width="240" height="112" rx="12" />
+      <rect x="695" y="75" width="240" height="112" rx="12" />
+      <rect x="25" y="325" width="240" height="112" rx="12" />
+      <rect x="360" y="325" width="240" height="112" rx="12" />
+      <rect x="695" y="325" width="240" height="112" rx="12" />
+      @if (Demo == 2)
+      {
+         <rect x="695" y="485" width="240" height="90" rx="12" />
+      }
+   </g>
+   <g font-family="sans-serif" text-anchor="middle">
+      <g fill="#fff" font-size="17" font-weight="bold">
+         <text x="145" y="107">@SourceTitle</text>
+         <text x="480" y="107">MQTT Broker</text>
+         <text x="815" y="107">@RuleTitle</text>
+         <text x="145" y="357">@OutputTitle</text>
+         <text x="480" y="357">@DestinationTitle</text>
+         <text x="815" y="357">MQTT Broker</text>
+         @if (Demo == 2)
+         {
+            <g><text x="815" y="515">Weather service</text></g>
+         }
+      </g>
+      <g fill="#c0ccda" font-size="14">
+         <text x="145" y="140">@SourceDetail</text>
+         <text x="480" y="140">forwards source event</text>
+         <text x="815" y="140">@RuleDetail</text>
+         <text x="145" y="390">@OutputDetail</text>
+         <text x="480" y="390">receives MQTT command</text>
+         <text x="815" y="390">same broker</text>
+         @if (Demo == 2)
+         {
+            <g><text x="815" y="545">current weather forecast</text></g>
+         }
+      </g>
+      <g fill="#006991" font-size="13">
+         <text x="312" y="112">@SourceEvent</text>
+         <text x="647" y="112">@SourceEvent</text>
+         <text x="865" y="249">@Command</text>
+         <text x="647" y="365">@Command</text>
+         <text x="312" y="365">@OutputEvent</text>
+         @if (Demo == 2)
+         {
+            <g>
+               <text x="620" y="462">request</text>
+               <text x="900" y="462">response</text>
+            </g>
+         }
+      </g>
+   </g>
+   <g fill="none" stroke="#006991" stroke-width="3" marker-end="url(#@ArrowId)">
+      <path data-flow="source-broker" d="M 275 130 H 350" />
+      <path data-flow="broker-rules" d="M 610 130 H 685" />
+      <path data-flow="rules-broker" d="M 815 197 V 315" />
+      <path data-flow="broker-controller" d="M 685 380 H 610" />
+      <path data-flow="controller-output" d="M 350 380 H 275" />
+      @if (Demo == 2)
+      {
+         <path data-flow="weather-request" d="M 695 150 H 660 V 530 H 685" />
+         <path data-flow="weather-response" d="M 935 530 H 950 V 150 H 935" />
+      }
+   </g>
+   <text x="480" y="@NoteY" fill="#202b3a" font-family="sans-serif" font-size="14" text-anchor="middle">@Note</text>
+</svg>
+
+@code {
+   [Parameter, EditorRequired] public int Demo { get; set; }
+
+   private string TitleId => $"virtual-demo-{Demo}-flow-title";
+   private string DescriptionId => $"virtual-demo-{Demo}-flow-description";
+   private string ArrowId => $"virtual-demo-{Demo}-flow-arrow";
+   private string Title => $"VIRTUAL ESP32 DEMO {Demo}: DATA FLOW";
+   private string SourceTitle => Demo switch { 1 => "Virtual ESP32 1", 2 => "IoTZoo timer", 3 => "Virtual ESP32", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string SourceDetail => Demo switch { 1 => "button press counter", 2 => "every hour", 3 => "keypad / C / backspace", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string RuleTitle => Demo == 2 ? "RuleEngine: 2 rules" : "IoTZoo RuleEngine";
+   private string RuleDetail => Demo switch { 1 => "creates beep sequence", 2 => "fetches / reads forecast", 3 => "calculator script + state", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string DestinationTitle => Demo == 1 ? "Virtual ESP32 2" : "Virtual ESP32";
+   private string OutputTitle => Demo == 1 ? "Virtual buzzer" : "Virtual LCD2004";
+   private string OutputDetail => Demo switch { 1 => "plays beep sequence", 2 => "shows weather", 3 => "shows calculator", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string SourceEvent => Demo switch { 1 => "button event", 2 => "timer event", 3 => "key event", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string Command => Demo switch { 1 => "beep command", 2 => "forecast / LCD", 3 => "LCD command", _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.") };
+   private string OutputEvent => Demo == 1 ? "audio" : "display update";
+   private int NoteY => Demo == 2 ? 593 : 515;
+   private string Note => Demo switch
+   {
+      1 => "The two virtual controllers communicate through MQTT and the IoTZoo rule.",
+      2 => "Both rules use the hourly timer; rule 2 reads the last received forecast.",
+      3 => "The calculator script runs in IoTZoo; its state is kept in memory.",
+      _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.")
+   };
+   private string Description => Demo switch
+   {
+      1 => "The first virtual ESP32 publishes a button counter through the MQTT broker to the IoTZoo rule engine. The rule publishes a beep command through the same broker to the second virtual ESP32 and its buzzer.",
+      2 => "The hourly timer reaches two rules through the MQTT broker. The first rule requests weather from a weather service and publishes the forecast. The second reads the last received forecast and publishes an LCD command through the broker to the virtual ESP32 and LCD. Both rules have the timer as their source.",
+      3 => "Keypad, clear and backspace events are published by the virtual ESP32 through the MQTT broker to IoTZoo rules. The calculator script updates its in-memory state and returns an LCD command, which is published through the broker to the virtual ESP32 and LCD.",
+      _ => throw new InvalidOperationException("Unknown virtual ESP32 demo.")
+   };
+}

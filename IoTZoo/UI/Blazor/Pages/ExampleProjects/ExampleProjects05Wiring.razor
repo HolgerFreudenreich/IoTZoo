@@ -1,7 +1,7 @@
 @using IotZoo.Components
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="900" style="width: 900px; max-width: 100%; height: auto;" role="group" aria-label="Wiring: ESP32 to LCD1602 with I2C adapter">
-   <rect width="960" height="540" rx="8" fill="#fff" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1380" width="900" style="width: 900px; max-width: 100%; height: auto;" role="group" aria-label="Wiring and diesel price data flow: ESP32 to LCD1602 with I2C adapter">
+   <rect width="960" height="1380" rx="8" fill="#fff" />
    <text x="23" y="85" fill="#222" font-family="sans-serif" font-size="20" font-weight="bold" text-anchor="start">Wiring: LCD1602 (I²C, HW-061) to ESP32</text>
    <g transform="translate(20 130)">
       <Lcd1602Display Value="IoT Zoo" ShowConnections="true" Label="LCD1602 + I2C" />
@@ -16,4 +16,70 @@
       <path data-connection="SCL-22" d="M 617 297 C 650 297 670 86 702 86" stroke="#d49200" />
    </g>
    <text x="810" y="526" fill="#333" font-family="sans-serif" font-size="14" text-anchor="middle">ESP32 bottom view</text>
+
+   <defs>
+      <marker id="diesel-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+         <path d="M 0 0 L 10 5 L 0 10 Z" fill="#006991" />
+      </marker>
+   </defs>
+   <line x1="23" y1="555" x2="937" y2="555" stroke="#687d96" />
+   <text x="480" y="592" fill="#202b3a" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle">DIESEL PRICE DATA FLOW</text>
+   <g fill="#202b3a" stroke="#687d96" stroke-width="2">
+      <rect x="25" y="635" width="240" height="120" rx="12" />
+      <rect x="360" y="635" width="240" height="120" rx="12" />
+      <rect x="695" y="635" width="240" height="120" rx="12" />
+      <rect x="25" y="885" width="240" height="120" rx="12" />
+      <rect x="360" y="885" width="240" height="120" rx="12" />
+      <rect x="695" y="885" width="240" height="120" rx="12" />
+      <rect x="25" y="1135" width="240" height="120" rx="12" />
+      <rect x="360" y="1135" width="240" height="120" rx="12" />
+      <rect x="695" y="1135" width="240" height="120" rx="12" />
+   </g>
+   <g font-family="sans-serif" text-anchor="middle">
+      <g fill="#fff" font-size="17" font-weight="bold">
+         <text x="145" y="667">IoTZoo timer</text>
+         <text x="480" y="667">MQTT Broker</text>
+         <text x="815" y="667">RuleEngine: Rule 1</text>
+         <text x="145" y="917">RuleEngine: Rule 2</text>
+         <text x="480" y="917">MQTT Broker</text>
+         <text x="815" y="917">Tankerkönig API</text>
+         <text x="145" y="1167">MQTT Broker</text>
+         <text x="480" y="1167">ESP32</text>
+         <text x="815" y="1167">I²C LCD</text>
+      </g>
+      <g fill="#c0ccda" font-size="14">
+         <text x="145" y="698">every 15 minutes</text>
+         <text x="480" y="698">forwards timer event</text>
+         <text x="815" y="698">fetches cheapest diesel</text>
+         <text x="145" y="949">formats name and price</text>
+         <text x="480" y="949">same broker</text>
+         <text x="815" y="949">open stations and prices</text>
+         <text x="145" y="1199">same broker</text>
+         <text x="480" y="1199">receives LCD command</text>
+         <text x="815" y="1199">shows name and price</text>
+      </g>
+      <g fill="#006991" font-size="13">
+         <text x="312" y="680">1  Timer</text>
+         <text x="647" y="680">2  Timer</text>
+         <text x="740" y="800">3  Request</text>
+         <text x="881" y="830">4  Response</text>
+         <text x="613" y="790">5  Price JSON</text>
+         <text x="312" y="930">6  Price JSON</text>
+         <text x="211" y="1078">7  LCD command</text>
+         <text x="312" y="1180">8  Command</text>
+         <text x="647" y="1180">9  I²C</text>
+      </g>
+   </g>
+   <g fill="none" stroke="#006991" stroke-width="3" marker-end="url(#diesel-flow-arrow)">
+      <path data-flow="timer-broker" d="M 275 695 H 350" />
+      <path data-flow="broker-rule1" d="M 610 695 H 685" />
+      <path data-flow="rule1-api" d="M 790 765 V 875" />
+      <path data-flow="api-rule1" d="M 840 875 V 765" />
+      <path data-flow="rule1-broker" d="M 695 735 L 585 875" />
+      <path data-flow="broker-rule2" d="M 350 945 H 275" />
+      <path data-flow="rule2-broker" d="M 145 1015 V 1125" />
+      <path data-flow="broker-esp32" d="M 275 1195 H 350" />
+      <path data-flow="esp32-lcd" d="M 610 1195 H 685" />
+   </g>
+   <text x="480" y="1320" fill="#202b3a" font-family="sans-serif" font-size="15" text-anchor="middle">Rule 1 publishes the result; Rule 2 publishes the display command via MQTT.</text>
 </svg>
