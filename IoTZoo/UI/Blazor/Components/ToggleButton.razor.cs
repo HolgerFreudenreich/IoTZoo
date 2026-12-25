@@ -29,6 +29,7 @@ public partial class ToggleButton : ComponentBase
     [Parameter] public string? CommandMessage { get; set; }
     [Parameter] public DateTime? CommandDateOfReceipt { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool ShowCounter { get; set; } = true;
     [Parameter] public EventCallback OnPress { get; set; }
 
     private string? currentTopic;
@@ -44,7 +45,9 @@ public partial class ToggleButton : ComponentBase
     protected bool CanToggle => !Disabled && !sending && counter is >= 0 and < int.MaxValue &&
         (OnPress.HasDelegate || ToggleButtonTopics.TryGetCommandTopic(Topic, out _));
     protected string StateText => counter is null ? "Counter: UNKNOWN" : $"Counter: {counter}";
-    protected string AccessibleLabel => $"{(string.IsNullOrWhiteSpace(Label) ? "Button" : Label)}: {StateText}";
+    protected string AccessibleLabel => ShowCounter
+        ? $"{(string.IsNullOrWhiteSpace(Label) ? "Button" : Label)}: {StateText}"
+        : (string.IsNullOrWhiteSpace(Label) ? "Button" : Label);
 
     protected override void OnParametersSet()
     {

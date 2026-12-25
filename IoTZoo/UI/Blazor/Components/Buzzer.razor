@@ -18,7 +18,7 @@
    @if (Simulator is not null)
    {
       <div><button type="button" class="buzzer-enable-audio" disabled>Enable audio</button></div>
-      <div>Beeps are shown while this page is open. Enable audio to hear them in this browser.</div>
+      <div>@(EnableAudioOnInteraction ? "Audio starts when you interact with the game. Use the button to mute or enable it." : "Beeps are shown while this page is open. Enable audio to hear them in this browser.")</div>
       <div class="buzzer-audio-status" role="status"></div>
       @if (errorMessage is not null)
       {

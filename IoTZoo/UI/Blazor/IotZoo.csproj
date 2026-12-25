@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Pages\ExampleProjects\VirtualEsp32Demo3Calculator.csx" LogicalName="VirtualEsp32Demo3Calculator.csx" />
+    <EmbeddedResource Include="Pages\ExampleProjects\SimonSaysGame.csx" LogicalName="SimonSaysGame.csx" />
   </ItemGroup>
 
   <ItemGroup>

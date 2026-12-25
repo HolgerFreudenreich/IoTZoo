@@ -93,6 +93,8 @@ builder.Services.AddSingleton<VirtualEsp32Demo1Setup>();
 builder.Services.AddSingleton<VirtualEsp32Demo2Setup>();
 builder.Services.AddSingleton<VirtualEsp32Demo3Setup>();
 builder.Services.AddSingleton<VirtualEsp32Demo3RuleSetup>();
+builder.Services.AddSingleton<SimonSaysSetup>();
+builder.Services.AddSingleton<VirtualSimonSaysSetup>();
 builder.Services.AddSingleton<ServerUsbEsp32Service>();
 builder.Services.AddSingleton<EspOtaUploader>();
 builder.Services.AddTransient<IMicrocontrollerService, MicrocontrollerService>();

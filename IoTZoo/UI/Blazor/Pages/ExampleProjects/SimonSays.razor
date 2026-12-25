@@ -1,0 +1,81 @@
+@page "/SimonSays"
+@using IotZoo.Components
+@using IotZoo.Services
+@inherits IotZoo.Pages.PageBase
+
+<MudText Typo="Typo.h3">Simon Says Retro Game</MudText>
+<MudText>Remember the light sequence and repeat it using four buttons. Every successful round adds another color. The LCD shows the score and game status. Inspired by the <MudLink Href="https://wokwi.com/projects/372153001566564353" Target="_blank">Simon game on Wokwi</MudLink>.</MudText>
+<MudAlert Severity="Severity.Info" Class="my-3">The game logic runs as an IoTZoo script and rules, not as custom ESP32 code. IoTZoo and the MQTT broker must remain connected while playing. Playback advances once per second.</MudAlert>
+
+<MudText Typo="Typo.h5" Class="mt-5">Play without hardware</MudText>
+<MudText>Connect IoTZoo to the MQTT broker, then start the virtual game. The setup creates or reuses its project, virtual ESP32, script and rules. To upgrade an existing game, run setup again and approve replacement of conflicting game rules. Upgrading the game script starts a fresh game. Keep this page open; audio starts when you interact with the game. Press any color to start, watch the illuminated colors, then repeat them when the display says Your turn.</MudText>
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@busy" OnClick="StartVirtualAsync">Set up / start virtual game</MudButton>
+@if (VirtualController is { } controller)
+{
+   <MudPaper Class="pa-4 mt-3" Outlined="true">
+      <div data-buzzer-audio-activation>
+      <MudText Typo="Typo.body2">Virtual ESP32: @controller.MacAddress</MudText>
+      @if (!controller.IsRunning)
+      {
+         <MudText Color="Color.Error">The virtual ESP32 is disconnected. Restart the game after reconnecting MQTT.</MudText>
+      }
+      <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
+         <Lcd1602Display Payload="@(controller.LcdDisplayValues.TryGetValue(0, out var lcd) && !string.IsNullOrEmpty(lcd) ? lcd : null)" ShowConnections="false" />
+         <Buzzer @key="controller" Simulator="controller" DeviceIndex="0" Label="Simon buzzer" EnableAudioOnInteraction="true" />
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:16px;">
+         @for (int i = 0; i < 4; i++)
+         {
+            int index = i;
+            bool lit = controller.RemoteGpioStates.TryGetValue(index, out bool on) && on;
+            bool configured = controller.ButtonCounters.TryGetValue(index, out var counter);
+            <div style="text-align:center;">
+               <div aria-label="@($"{ColorNames[index]} LED {(lit ? "on" : "off")}")" style="width:36px; height:36px; margin:auto auto 8px; border-radius:50%; border:2px solid #444; background:@Colors[index]; opacity:@(lit ? "1" : "0.2"); box-shadow:@(lit ? $"0 0 16px {Colors[index]}" : "none");"></div>
+               <div style="background:@Colors[index]; border-radius:8px; --mud-palette-text-primary:#111;">
+                  <ToggleButton @key="index" Label="@ColorNames[index]" Topic="@controller.GetButtonCounterTopic(index)" Message="@(configured ? counter.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty)" ShowCounter="false" Disabled="@(!controller.IsRunning || busy || !configured)" OnPress="@(() => PressVirtualAsync(controller, index))" />
+               </div>
+               @if (!configured)
+               {
+                  <MudText Color="Color.Error">Button is not configured.</MudText>
+               }
+            </div>
+         }
+      </div>
+      </div>
+   </MudPaper>
+}
+
+<MudText Typo="Typo.h5" Class="mt-10">Physical hardware: 1. Parts and wiring</MudText>
+<MudText>Use an ESP32 DevKit, four normally open pushbuttons, four LEDs in different colors, four 330 Ω resistors, a passive buzzer, and a 16×2 I²C LCD with a compatible 3.3 V backpack. Turn off power before wiring.</MudText>
+<MudText Typo="Typo.body2">The diagram shows an ESP32 HW-394 from above. Scroll horizontally to see the complete wiring; check the pin labels on your own board and pushbuttons.</MudText>
+<SimonSaysWiring />
+<MudSimpleTable Dense="true" Bordered="true" Class="mt-3">
+   <thead><tr><th>Color</th><th>Button index / GPIO</th><th>Remote GPIO index / LED GPIO</th></tr></thead>
+   <tbody>
+      <tr><td>Red</td><td>0 / 13</td><td>0 / 25</td></tr>
+      <tr><td>Yellow</td><td>1 / 14</td><td>1 / 26</td></tr>
+      <tr><td>Green</td><td>2 / 16</td><td>2 / 27</td></tr>
+      <tr><td>Blue</td><td>3 / 17</td><td>3 / 32</td></tr>
+   </tbody>
+</MudSimpleTable>
+<MudText Class="mt-2">Connect each button between its GPIO and GND; the ESP32 supplies the pull-up. For each LED connect its GPIO to a 330 Ω resistor, the resistor to the LED anode (+), and the cathode (−) to GND. Match each button to the LED in the same row.</MudText>
+<MudText>Connect the LCD SDA to GPIO 21, SCL to GPIO 22, GND to GND, and VCC to a compatible 3.3 V supply. Set the backpack address to the value shown on the adapter (commonly 0x27). Connect a low-current 3.3 V passive buzzer between GPIO 18 and GND; use a suitable driver if its current exceeds the ESP32 GPIO rating.</MudText>
+<MudAlert Severity="Severity.Warning" Class="my-3">ESP32 GPIOs are not 5 V tolerant. A 5 V LCD backpack may need a compatible supply and bidirectional level shifter. Check the backpack's I²C pull-up voltages before connecting it. Never connect an LED directly to a GPIO without a series resistor.</MudAlert>
+
+<MudText Typo="Typo.h5" Class="mt-5">2. Configure the ESP32</MudText>
+<MudText>Flash firmware supporting MQTT, Button, Remote GPIO, LCD160x and Buzzer. If the installed firmware does not provide these devices, the supplied <code>simon_says</code> PlatformIO environment enables them without editing source code: open the Microcontroller folder in PlatformIO and upload the <code>simon_says</code> environment. Then provision Wi-Fi and MQTT using <MudLink Href="FlashFirmware">Flash Firmware</MudLink>. Connect it to the same MQTT broker and namespace as IoTZoo, and assign it to an existing project.</MudText>
+<MudText>In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, select the project and configure four Button devices with indices 0–3 and four Remote GPIO devices with indices 0–3 using the pins in the table. Add an LCD160x at index 0 with 16 columns, 2 rows and the correct I²C address, and a Buzzer at index 0 with BUZZER_PIN 18 and LED_PIN 0 (no buzzer LED). Save and restart the ESP32; verify its topics appear in Known Topics.</MudText>
+<MudText Typo="Typo.body2">Do not use GPIO 36 as an LED output: it is input-only. This example uses GPIOs 25, 26, 27 and 32 instead.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">3. Install the game</MudText>
+<MudText>Enter the existing project and registered ESP32 MAC address. The setup installs the shared game script and thirteen rules; no script editing or programming is needed. It asks before replacing conflicting matching rules and does not change unrelated rules. To upgrade an existing game, run setup again and approve replacement of conflicting game rules. When the game script changes, the previous script is left untouched and the game starts with a fresh state.</MudText>
+<MudStack Row="true" Wrap="Wrap.Wrap" Class="mt-2">
+   <MudTextField T="string" @bind-Value="projectName" Label="Project" Disabled="@busy" />
+   <MudTextField T="string" @bind-Value="macAddress" Label="ESP32 MAC address" Placeholder="AA:BB:CC:DD:EE:FF" Disabled="@busy" />
+</MudStack>
+<MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@busy" OnClick="InstallAsync">Install game rules and script</MudButton>
+<MudText Typo="Typo.body2">The game keeps its state in IoTZoo memory. It resets when IoTZoo restarts. To stop the game and its once-per-second traffic, disable its rules in <MudLink Href="Rules">Rules</MudLink>. The shared script can be inspected in <MudLink Href="Scripts">Scripts</MudLink>.</MudText>
+<MudText Class="mt-2">Press any button to start. Watch the LEDs, wait for “Your turn”, then repeat the sequence. A correct round increases the score and plays a rising success melody after about one second; wait for the next sequence. After a mistake a descending failure melody plays and the display shows the final score. Press any button to restart. The sequence is limited to 32 lights.</MudText>
+
+<MudText Typo="Typo.h5" Class="mt-5">4. Data flow</MudText>
+<MudText>ESP32 button event / IoTZoo one-second timer → MQTT Broker → IoTZoo RuleEngine and Simon Says script → game state topic → rules → MQTT Broker → ESP32 LEDs, LCD and buzzer.</MudText>
