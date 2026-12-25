@@ -49,6 +49,8 @@ public static class VirtualEsp32Topics
 
     public static string SwitchOff(string baseTopic, int deviceIndex) => $"{baseTopic}/switch/{deviceIndex}/off";
 
+    public static string RemoteGpio(string baseTopic, int deviceIndex) => $"{baseTopic}/gpio/{deviceIndex}";
+
     public static string BuzzerBeep(string baseTopic, int deviceIndex) => $"{baseTopic}/buzzer/{deviceIndex}/beep";
 
     public static string NeoSetPixelColor(string baseTopic, int deviceIndex) => $"{baseTopic}/neo/{deviceIndex}/setPixelColor";
@@ -155,6 +157,12 @@ public static class VirtualEsp32Topics
         {
             topics.Add(new KnownTopic { Topic = SwitchOn(baseTopic, index), Description = $"Switch {index} is on. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
             topics.Add(new KnownTopic { Topic = SwitchOff(baseTopic, index), Description = $"Switch {index} is off. Payload: milliseconds since startup.", MessageDirection = MessageDirection.Inbound });
+        }
+        foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                     string.Equals(device.DeviceType, "Remote GPIO", StringComparison.OrdinalIgnoreCase))
+                 .Select(device => device.DeviceIndex!.Value).Distinct())
+        {
+            topics.Add(new KnownTopic { Topic = RemoteGpio(baseTopic, index), Description = "0, LOW, OFF or 1, HIGH, ON or TOGGLE for toggling state", MessageDirection = MessageDirection.Outbound });
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                      string.Equals(device.DeviceType, "BUZZER", StringComparison.OrdinalIgnoreCase))

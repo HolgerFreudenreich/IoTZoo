@@ -6,7 +6,7 @@
 @inherits VirtualEsp32SimulatorPageBase
 
 <MudText Typo="Typo.h3">Virtual ESP32 Simulator</MudText>
-<MudText>This simulates an IoTZoo-compatible device over MQTT. It does not emulate ESP32 firmware, CPU, Wi-Fi, or GPIO.</MudText>
+<MudText>This simulates an IoTZoo-compatible device over MQTT. It does not emulate ESP32 firmware, CPU, Wi-Fi, or physical GPIO hardware.</MudText>
 <br />
 <MudStack Row="true" AlignItems="AlignItems.Center">
    <MudSelect T="Project"
@@ -52,7 +52,8 @@
       <MudAlert Severity="Severity.Warning">The MQTT connection was lost. Stop the simulator and start it again to reconnect.</MudAlert>
    }
    <MudText Typo="Typo.body2">MQTT base topic: @instance.BaseTopic</MudText>
-   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, 4x4 keypads, switches, HW-040 rotary encoders, buzzers, NEO pixels, NEO matrices, SSD1306 OLED, LCD2004 or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically. A keypad click publishes a short press and release; holding is not simulated.</MudText>
+   <MudText Typo="Typo.body2">In <MudLink Href="KnownMicrocontrollers">Known Microcontrollers</MudLink>, configure buttons, 4x4 keypads, switches, Remote GPIO outputs, HW-040 rotary encoders, buzzers, NEO pixels, NEO matrices, SSD1306 OLED, LCD2004 or TM1637 4- or 6-digit displays and save the configuration. Their topics are registered automatically. A keypad click publishes a short press and release; holding is not simulated.</MudText>
+   <MudText Typo="Typo.body2">Remote GPIO outputs start LOW and reset on restart or configuration save. MQTT accepts 0, LOW, OFF, 1, HIGH, ON or a TOGGLE prefix, ignoring case and surrounding whitespace. No physical pin is driven.</MudText>
    <MudText Typo="Typo.body2">Rotary encoders turn one step per click, honor BoundaryMinValue, BoundaryMaxValue and CircleValue, and reset to zero within the configured range when started or reconfigured. Acceleration and physical encoder steps are not simulated.</MudText>
    <MudText Typo="Typo.body2">OLED displays start blank and normal, and reset when started or reconfigured. Each line topic replaces only that line; text extending beyond the display is clipped. Invert accepts 1 or 0; other payloads are ignored and logged.</MudText>
    <MudText Typo="Typo.body2">Time topics accept HH:mm; 6-digit displays also accept HH:mm:ss. Numbers may include a minus sign and a decimal separator; the display fits four or six characters excluding the separator. Button counters, switch states and NEO pixels reset when the simulator starts or its device configuration is saved. NEO supports 1–1024 LEDs via numberOfLeds, displayed in rows of up to 8. A NEO matrix uses numberOfLedsPerColumn and numberOfLedsPerRow (1–128 each, at most 1024 LEDs total); extensions 0 disables alarm zones and 1 enables them. At rotateClockwise 0, matrix rows start at the top with index 0 on the right; rotateClockwise 90, 180 or 270 rotates the commanded pattern clockwise on the physical matrix. Pixel commands and enabled alarms are processed while the simulator runs, even when this page is closed; presets are not supported. Switches start OFF and publish their state changes with the milliseconds since simulator startup. Other devices and commands are not supported yet. Previously registered topics remain in Known Topics, as with the firmware.</MudText>
@@ -94,6 +95,14 @@
          <SwitchButton @key="switchState.Key" Label="@($"Switch #{switchState.Key}")" IsOn="@switchState.Value" Disabled="@(!instance.IsRunning)" IsOnChanged="@(isOn => SetSwitchAsync(instance, switchState.Key, isOn))" />
          <MudText>On topic: @instance.GetSwitchOnTopic(switchState.Key)</MudText>
          <MudText>Off topic: @instance.GetSwitchOffTopic(switchState.Key)</MudText>
+      </MudPaper>
+   }
+   @foreach (var gpio in instance.RemoteGpioStates.OrderBy(item => item.Key))
+   {
+      <MudPaper Class="pa-4" Style="max-width: 500px">
+         <MudText Typo="Typo.h6">Virtual Remote GPIO #@gpio.Key</MudText>
+         <MudText>Output: @(gpio.Value ? "HIGH" : "LOW")</MudText>
+         <MudText>Command topic: @instance.GetRemoteGpioTopic(gpio.Key)</MudText>
       </MudPaper>
    }
    @foreach (var index in instance.BuzzerIndexes)

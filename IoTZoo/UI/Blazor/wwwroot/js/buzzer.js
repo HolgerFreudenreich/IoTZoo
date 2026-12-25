@@ -1,19 +1,14 @@
 const buzzers = new WeakMap();
 
-export function initialize(svg) {
+export function initialize(svg, enableAudioOnInteraction = false) {
     const button = svg.parentElement.querySelector('.buzzer-enable-audio');
     const status = svg.parentElement.querySelector('.buzzer-audio-status');
-    const state = { waves: svg.querySelector('.buzzer-waves'), audio: null, audioEnabled: false, queue: Promise.resolve(), disposed: false, timer: null, resolveDelay: null, oscillator: null, button, status, onToggleAudio: null };
+    const scope = enableAudioOnInteraction ? svg.closest('[data-buzzer-audio-activation]') : null;
+    if (enableAudioOnInteraction && !scope) throw new Error('Buzzer audio activation scope is missing.');
+    const state = { waves: svg.querySelector('.buzzer-waves'), audio: null, audioEnabled: false, autoPending: enableAudioOnInteraction, queue: Promise.resolve(), disposed: false, timer: null, resolveDelay: null, oscillator: null, button, status, scope, onInteraction: null, onToggleAudio: null };
     buzzers.set(svg, state);
-    state.onToggleAudio = async () => {
-        if (state.audioEnabled) {
-            state.audioEnabled = false;
-            stopOscillator(state);
-            button.textContent = 'Enable audio';
-            status.textContent = 'Audio disabled.';
-            return;
-        }
-
+    const activate = async () => {
+        state.autoPending = false;
         button.disabled = true;
         try {
             await enableAudio(svg);
@@ -22,12 +17,33 @@ export function initialize(svg) {
             button.textContent = 'Disable audio';
             status.textContent = 'Audio enabled.';
         } catch (error) {
+            if (state.disposed) return;
             console.error('Could not enable virtual buzzer audio:', error);
+            button.textContent = 'Enable audio';
             status.textContent = 'Audio could not be enabled. Check browser permissions and try again.';
         } finally {
             if (!state.disposed) button.disabled = false;
         }
     };
+    state.onToggleAudio = () => {
+        if (state.audioEnabled || state.autoPending) {
+            state.autoPending = false;
+            state.audioEnabled = false;
+            stopOscillator(state);
+            button.textContent = 'Enable audio';
+            status.textContent = 'Audio disabled.';
+        } else {
+            void activate();
+        }
+    };
+    state.onInteraction = event => {
+        if (state.autoPending && event.target !== button && !button.contains(event.target)) void activate();
+    };
+    if (scope) {
+        scope.addEventListener('click', state.onInteraction, true);
+        button.textContent = 'Disable audio';
+        status.textContent = 'Audio will start when you interact with the game.';
+    }
     button.addEventListener('click', state.onToggleAudio);
     button.disabled = false;
 }
@@ -94,6 +110,7 @@ export async function dispose(svg) {
     await state.queue;
     state.waves.setAttribute('opacity', '0');
     state.button.removeEventListener('click', state.onToggleAudio);
+    if (state.scope) state.scope.removeEventListener('click', state.onInteraction, true);
     if (state.audio) await state.audio.close();
     buzzers.delete(svg);
 }

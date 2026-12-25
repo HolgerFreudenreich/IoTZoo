@@ -24,6 +24,7 @@ public partial class Buzzer : ComponentBase, IAsyncDisposable
     [Parameter] public string Label { get; set; } = "Buzzer";
     [Parameter] public VirtualEsp32SimulatorService? Simulator { get; set; }
     [Parameter] public int DeviceIndex { get; set; }
+    [Parameter] public bool EnableAudioOnInteraction { get; set; }
 
     private ElementReference svg;
     private IJSObjectReference? module;
@@ -54,7 +55,7 @@ public partial class Buzzer : ComponentBase, IAsyncDisposable
                 return;
             }
             module = importedModule;
-            await module.InvokeVoidAsync("initialize", svg);
+            await module.InvokeVoidAsync("initialize", svg, EnableAudioOnInteraction);
             while (!disposed && pending.Count > 0)
             {
                 var notes = pending.SelectMany(sequence => sequence).ToArray();

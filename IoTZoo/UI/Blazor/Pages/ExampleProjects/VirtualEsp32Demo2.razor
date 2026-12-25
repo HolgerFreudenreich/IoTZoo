@@ -10,6 +10,9 @@
 <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@settingUp" OnClick="SetUpAsync">Set up / start demo</MudButton>
 <MudText Typo="Typo.body2">Conflicting configurations are replaced only after confirmation; earlier approved changes remain if a later conflict is declined. Press the button again to start the saved controller if it was stopped.</MudText>
 
+<MudText Typo="Typo.h5" Class="mt-5">Data flow</MudText>
+<VirtualEsp32DataFlow Demo="2" />
+
 <MudText Typo="Typo.h5" Class="mt-5">Live visualization</MudText>
 @if (DisplayController is { } display && display.LcdDisplayValues.TryGetValue(0, out var payload))
 {

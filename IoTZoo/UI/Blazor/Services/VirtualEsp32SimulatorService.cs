@@ -38,6 +38,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     private IReadOnlyDictionary<int, ushort> buttonCounters = new Dictionary<int, ushort>();
     private readonly object switchSync = new();
     private IReadOnlyDictionary<int, bool> switchStates = new Dictionary<int, bool>();
+    private readonly object remoteGpioSync = new();
+    private IReadOnlyDictionary<int, bool> remoteGpioStates = new Dictionary<int, bool>();
     private readonly object rotarySync = new();
     private IReadOnlyDictionary<int, RotaryState> rotaryStates = new Dictionary<int, RotaryState>();
     private sealed record RotaryState(int Value, int Min, int Max, bool Circular);
@@ -105,6 +107,8 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public string GetSwitchOffTopic(int deviceIndex) => VirtualEsp32Topics.SwitchOff(baseTopic, deviceIndex);
 
+    public string GetRemoteGpioTopic(int deviceIndex) => VirtualEsp32Topics.RemoteGpio(baseTopic, deviceIndex);
+
     public string GetBuzzerBeepTopic(int deviceIndex) => VirtualEsp32Topics.BuzzerBeep(baseTopic, deviceIndex);
 
     public string GetNeoSetPixelColorTopic(int deviceIndex) => VirtualEsp32Topics.NeoSetPixelColor(baseTopic, deviceIndex);
@@ -131,6 +135,11 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     public IReadOnlyDictionary<int, bool> SwitchStates
     {
         get { lock (switchSync) return switchStates; }
+    }
+
+    public IReadOnlyDictionary<int, bool> RemoteGpioStates
+    {
+        get { lock (remoteGpioSync) return new Dictionary<int, bool>(remoteGpioStates); }
     }
 
     public IReadOnlyDictionary<int, ushort> ButtonCounters
@@ -229,6 +238,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         ResetOledStates();
         ResetButtonCounters();
         ResetSwitchStates();
+        ResetRemoteGpioStates();
         ResetNeoPixels(neoConfiguration);
         lock (rotarySync) rotaryStates = rotaryConfiguration;
         uptime = Stopwatch.StartNew();
@@ -325,6 +335,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             lock (oledSync) oledStates = new Dictionary<int, VirtualOledState>();
             lock (buttonSync) buttonCounters = new Dictionary<int, ushort>();
             lock (switchSync) switchStates = new Dictionary<int, bool>();
+            lock (remoteGpioSync) remoteGpioStates = new Dictionary<int, bool>();
             lock (rotarySync) rotaryStates = new Dictionary<int, RotaryState>();
             ResetNeoPixels(Array.Empty<NeoConfiguration>());
             uptime.Stop();
@@ -374,6 +385,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
                 ResetOledStates();
                 ResetButtonCounters();
                 ResetSwitchStates();
+                ResetRemoteGpioStates();
                 ResetNeoPixels(neoConfiguration);
                 lock (rotarySync) rotaryStates = rotaryConfiguration;
                 await RegisterTopicsAsync();
@@ -388,7 +400,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         }
         else
         {
-            if (!await UpdateRotaryValueAsync(topic, payload) && !UpdateButtonCounter(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateOled(topic, payload) && !UpdateNeoPixel(topic, payload))
+            if (!await UpdateRotaryValueAsync(topic, payload) && !UpdateButtonCounter(topic, payload) && !UpdateRemoteGpio(topic, payload) && !UpdateDisplay(topic, payload, false) && !UpdateDisplay(topic, payload, true) && !UpdateLcdDisplay(topic, payload) && !UpdateOled(topic, payload) && !UpdateNeoPixel(topic, payload))
                 HandleBuzzerBeep(topic, payload);
         }
     }
@@ -657,6 +669,44 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         lock (switchSync) switchStates = states;
     }
 
+    private void ResetRemoteGpioStates()
+    {
+        var states = connectedDevices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
+                string.Equals(device.DeviceType, "Remote GPIO", StringComparison.OrdinalIgnoreCase))
+            .Select(device => device.DeviceIndex!.Value).Distinct().ToDictionary(index => index, _ => false);
+        lock (remoteGpioSync) remoteGpioStates = states;
+    }
+
+    private bool UpdateRemoteGpio(string topic, string payload)
+    {
+        bool changed = false;
+        bool matched = false;
+        string command = payload.Trim().ToUpperInvariant();
+        lock (remoteGpioSync)
+        {
+            foreach (var state in remoteGpioStates)
+            {
+                if (!string.Equals(topic, GetRemoteGpioTopic(state.Key), StringComparison.Ordinal)) continue;
+                matched = true;
+                bool? next = command switch
+                {
+                    "0" or "LOW" or "OFF" => false,
+                    "1" or "HIGH" or "ON" => true,
+                    _ when command.StartsWith("TOGGLE", StringComparison.Ordinal) => !state.Value,
+                    _ => null
+                };
+                if (next.HasValue && next.Value != state.Value)
+                {
+                    remoteGpioStates = new Dictionary<int, bool>(remoteGpioStates) { [state.Key] = next.Value };
+                    changed = true;
+                }
+                break;
+            }
+        }
+        if (changed) StateChanged?.Invoke();
+        return matched;
+    }
+
     private bool UpdateButtonCounter(string topic, string payload)
     {
         bool matched = false;
@@ -839,7 +889,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return PublishAsync($"{baseTopic}/{TopicConstants.ALIVE}", JsonSerializer.Serialize(new AliveMessage
         {
             Microcontroller = microcontroller,
-            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["OLED_SSD1306"] = true, ["BUTTON"] = true, ["KeyPad"] = true, ["SWITCH"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
+            SupportedDevices = new Dictionary<string, bool> { ["TM1637_4"] = true, ["TM1637_6"] = true, ["LCD160x"] = true, ["OLED_SSD1306"] = true, ["BUTTON"] = true, ["KeyPad"] = true, ["SWITCH"] = true, ["REMOTE_GPIOS"] = true, ["BUZZER"] = true, ["HW-040"] = true, ["WS2818"] = true, ["WS2818_PIXEL_MATRIX"] = true }
         }));
     }
 

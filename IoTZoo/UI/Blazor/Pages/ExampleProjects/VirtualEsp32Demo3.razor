@@ -38,6 +38,9 @@ else
 <ConnectedDeviceWiringDiagram Devices="@(Controller?.ConnectedDevices ?? WiringDevices)" ShowDemo3PowerWiring="true" />
 <MudText Typo="Typo.body2">The saved controller can also be stopped or restarted on the <MudLink Href="VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink> page. Its controls use the same calculator rules.</MudText>
 
+<MudText Typo="Typo.h5" Class="mt-5">Data flow</MudText>
+<VirtualEsp32DataFlow Demo="3" />
+
 <MudText Typo="Typo.h5" Class="mt-5">Rebuild with a physical ESP32</MudText>
 <MudText>These rules run in IoTZoo, not on the ESP32. IoTZoo and the MQTT broker must remain running and connected; the demo page need not remain open. State is isolated by script name and calculator ID, kept in IoTZoo's memory and reset on restart. Press C after a restart to refresh the display. Virtual and physical calculators use separate IDs and the same script.</MudText>
 <MudText Class="mt-2">Build the updated ESP32 firmware with USE_MQTT, USE_KEYPAD, USE_BUTTON and USE_LCD_160X enabled in Defines.hpp. In the supplied configuration the last three are commented out; enable them and rebuild/flash the firmware. Connect it to the same broker and namespace, assign it to the selected project, and configure one keypad and a 20×4 LCD with device index 0, plus C button index 0 and backspace button index 1. Check that the device and its topics appear in Known Microcontrollers and Known Topics. The keypad firmware maps the four rows as 789A / 456S / 123M / 0.=D.</MudText>

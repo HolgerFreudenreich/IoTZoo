@@ -78,6 +78,30 @@ public class ToggleButtonTests
     }
 
     [Fact]
+    public async Task CounterCanBeHiddenWithoutHidingLabelOrDisablingButton()
+    {
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton(Mock.Of<IIoTZooMqttClient>());
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        string html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(ToggleButton.Topic)] = Topic,
+                [nameof(ToggleButton.Message)] = "5",
+                [nameof(ToggleButton.Label)] = "Red",
+                [nameof(ToggleButton.ShowCounter)] = false
+            });
+            return (await renderer.RenderComponentAsync<ToggleButton>(parameters)).ToHtmlString();
+        });
+        Assert.Contains(">Red</text>", html);
+        Assert.Contains("aria-label=\"Red\"", html);
+        Assert.DoesNotContain("Counter:", html);
+        Assert.DoesNotContain(" disabled", html);
+    }
+
+    [Fact]
     public async Task LabelOnlyRendersDisabledButtonWithAccessibleLabel()
     {
         var services = new ServiceCollection().AddLogging();

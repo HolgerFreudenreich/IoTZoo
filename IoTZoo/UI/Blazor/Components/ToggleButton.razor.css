@@ -2,7 +2,7 @@
     cursor: pointer;
 }
 
-.toggle-button:active:not(:disabled) .button-face {
+.toggle-button:active:not(:disabled) ::deep .button-face {
     transform: scale(0.94);
     transform-box: fill-box;
     transform-origin: center;
