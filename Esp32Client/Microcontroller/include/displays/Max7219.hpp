@@ -16,6 +16,14 @@
 
 #include "DeviceBase.hpp"
 
+#ifdef ON
+#undef ON
+#endif
+
+#ifdef OFF
+#undef OFF
+#endif
+
 #include <MD_MAX72xx.h>
 
 namespace IotZoo

@@ -6,5 +6,6 @@
 **/.pio
 **/node_modules
 Esp32Client/Microcontroller/include/ConnectionSettings.hpp
+Esp32Client/Microcontroller/include/ConnectionSettings.example.hpp
 IoTZoo/UI/Blazor/Database/Data/**
 session-state/**
