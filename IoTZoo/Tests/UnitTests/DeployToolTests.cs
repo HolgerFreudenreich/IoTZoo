@@ -23,6 +23,7 @@ public class DeployToolTests
     [InlineData("IoTZoo/UI/obj/generated.cs", true)]
     [InlineData("Esp32Client/Microcontroller/.pio/build/firmware.bin", true)]
     [InlineData("Esp32Client/Microcontroller/include/ConnectionSettings.hpp", true)]
+    [InlineData("Esp32Client/Microcontroller/include/ConnectionSettings.example.hpp", true)]
     [InlineData("IoTZoo/UI/Blazor/Database/Data/iotzoo.db", true)]
     [InlineData("IoTZoo/UI/Blazor/Dockerfile", false)]
     [InlineData("Esp32Client/Microcontroller/platformio.ini", false)]
@@ -80,9 +81,33 @@ public class DeployToolTests
         Assert.Contains("Esp32Client/Microcontroller/platformio.ini", firmware);
         Assert.Contains(firmware, path => path.StartsWith("Esp32Client/Microcontroller/src/", StringComparison.Ordinal));
         Assert.DoesNotContain("Esp32Client/Microcontroller/include/ConnectionSettings.hpp", firmware);
+        Assert.DoesNotContain("Esp32Client/Microcontroller/include/ConnectionSettings.example.hpp", firmware);
         Assert.DoesNotContain(application, path => path.StartsWith("IoTZoo/UI/Blazor/Database/", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(application.Concat(firmware), path => path.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
             path.Contains("/obj/", StringComparison.OrdinalIgnoreCase) || path.Contains("/.pio/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void DockerBuildGeneratesCredentialFreeFirmwareSettingsBeforeCompiling()
+    {
+        var root = SourceFiles.FindRepository(AppContext.BaseDirectory);
+        var dockerfile = File.ReadAllText(Path.Combine(root, "IoTZoo", "UI", "Blazor", "Dockerfile"));
+        string[] settings =
+        [
+            "const char* ssid = \"\";",
+            "const char* password = \"\";",
+            "const String MqttBrokerIpFallback = \"\";",
+            "unsigned short MqttBrokerPortFallback = 1883;",
+            "const String MqttUserName = \"\";",
+            "const String MqttPassword = \"\";",
+            "const String ProjectNameFallback = \"\";"
+        ];
+        foreach (var setting in settings)
+            Assert.Contains($"'{setting}'", dockerfile);
+
+        var header = dockerfile.IndexOf("> /src/Esp32Client/Microcontroller/include/ConnectionSettings.hpp", StringComparison.Ordinal);
+        var compile = dockerfile.IndexOf("RUN /opt/platformio/bin/pio run", StringComparison.Ordinal);
+        Assert.True(header >= 0 && compile > header);
     }
 
     [Fact]

@@ -29,6 +29,16 @@ COPY ["IoTZoo/SunriseCalculator/SunriseAndSunset.csproj", "IoTZoo/SunriseCalcula
 COPY ["Esp32Client/Microcontroller/platformio.ini", "Esp32Client/Microcontroller/"]
 RUN dotnet restore "./IoTZoo/UI/Blazor/IotZoo.csproj"
 COPY . .
+RUN printf '%s\n' \
+    '#include <Arduino.h>' \
+    'const char* ssid = "";' \
+    'const char* password = "";' \
+    'const String MqttBrokerIpFallback = "";' \
+    'unsigned short MqttBrokerPortFallback = 1883;' \
+    'const String MqttUserName = "";' \
+    'const String MqttPassword = "";' \
+    'const String ProjectNameFallback = "";' \
+    > /src/Esp32Client/Microcontroller/include/ConnectionSettings.hpp
 RUN /opt/platformio/bin/pio run -d /src/Esp32Client/Microcontroller -e esp32dev
 RUN set -eu; firmware="/src/Esp32Client/Microcontroller/.pio/build/esp32dev"; output="/src/IoTZoo/UI/Blazor/wwwroot/firmware/esp32dev"; mkdir -p "$output"; cp "$firmware/bootloader.bin" "$output/bootloader.bin"; cp "$firmware/partitions.bin" "$output/partitions.bin"; cp "$firmware/firmware.bin" "$output/firmware.bin"; boot_app0="$(find /root/.platformio -type f -name boot_app0.bin -print -quit)"; test -n "$boot_app0"; cp "$boot_app0" "$output/boot_app0.bin"
 COPY --from=esp-web-tools /vendor/esp-web-tools /src/IoTZoo/UI/Blazor/wwwroot/vendor/esp-web-tools

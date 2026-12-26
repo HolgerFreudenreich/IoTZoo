@@ -65,6 +65,8 @@ docker compose -f IoTZoo/docker-compose.yml --progress plain build iotzoo
 
 If the build reports that `Esp32Client/Microcontroller/platformio.ini` is missing, check that the complete firmware directory is present in the checkout and is not excluded from the build context.
 
+The Docker build generates firmware with empty Wi-Fi and MQTT credentials; it does not use or transfer either local `ConnectionSettings.hpp` or `ConnectionSettings.example.hpp`. After flashing, provision the device's connection settings using the firmware installer. Local PlatformIO builds continue to use their own `ConnectionSettings.hpp`.
+
 ### Flashing through a Raspberry Pi USB port
 
 The optional server-side installer flashes an ESP32 DevKit connected to the Raspberry Pi rather than to the browser's computer. On a Linux Docker host, enable USB access explicitly using the additional Compose file from the directory containing `docker-compose.yml`:
