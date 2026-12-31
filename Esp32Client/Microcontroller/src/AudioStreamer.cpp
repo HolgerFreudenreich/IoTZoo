@@ -1,10 +1,15 @@
 // --------------------------------------------------------------------------------------------------------------------
 //      ____    ______   _____
 //     /  _/___/_  __/  /__  / ____  ____
-//     / // __ \/ /       / / / __ \/ __ \
+//     / // __ \/ /       / / / __ \/ __ /
 //   _/ // /_/ / /       / /_/ /_/ / /_/ /
-//  /___/\____/_/       /____|____/\____/ (c) 2025 - 2026 Holger Freudenreich under the MIT licence.
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
 // --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2027 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 // Connect a INMP441 microphone with a microcontrollers in a simple way.
 // --------------------------------------------------------------------------------------------------------------------
 #include "Defines.hpp"
@@ -16,7 +21,7 @@ namespace IotZoo
 {
     AudioStreamer::AudioStreamer(int deviceIndex, Settings* const settings, MqttClient* const mqttClient, const String& baseTopic, u8_t features,
                                  u16_t minRms, uint8_t pinSd, uint8_t pinWs, uint8_t pinSck)
-        : DeviceBase(deviceIndex, settings, mqttClient, baseTopic), minRms(minRms), features(features)
+        : DeviceBase(deviceIndex, settings, mqttClient, baseTopic), features(features), minRms(minRms)
     {
         Serial.println("Constructor AudioStreamer features: " + String(features) + ", minRms: " + String(minRms) + ", pinSd: " + String(pinSd) +
                        ", pinWs: " + String(pinWs) + ", pinSck: " + String(pinSck));
@@ -48,7 +53,7 @@ namespace IotZoo
     {
         size_t bytesRead = 0;
         i2s_read(I2S_NUM_0, i2sBuffer, sizeof(i2sBuffer), &bytesRead, portMAX_DELAY);
-+
+
         Serial.println("Bytes read from I2S: " + String(bytesRead));
 
         int sampleCount = bytesRead / 4; // sizeof(int32_t);

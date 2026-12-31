@@ -1,11 +1,15 @@
 // --------------------------------------------------------------------------------------------------------------------
 //      ____    ______   _____
 //     /  _/___/_  __/  /__  / ____  ____
-//     / // __ \/ /       / / / __ \/ __ \  P L A Y G R O U N D
+//     / // __ \/ /       / / / __ \/ __ /
 //   _/ // /_/ / /       / /_/ /_/ / /_/ /
-//  /___/\____/_/       /____|____/\____/   (c) 2025 - 2026 Holger Freudenreich under the MIT licence.
-//
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
 // --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2027 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 // Firmware for ESP8266 and ESP32 Microcontrollers
 // --------------------------------------------------------------------------------------------------------------------
 #include "Defines.hpp"
@@ -36,23 +40,15 @@ namespace IotZoo
     }
     */
 
-    MqttClient::MqttClient(const char* mqttClientName, const char* wifiSsid, const char* wifiPassword, const char* mqttBrokerIp,
+    MqttClient::MqttClient(const char* mqttClientName, const char* mqttBrokerIp,
                            const unsigned short mqttBrokerPort, const char* mqttUsername, const char* mqttPassword, int bufferSize)
     {
         debug("Constructor MqttClient mqttServerIp: " + String(mqttBrokerIp) + ":" + String(mqttBrokerPort));
-        mqttClient = new EspMQTTClient(wifiSsid,       // SSID
-                                       wifiPassword,   // PWD SSID
-                                       mqttBrokerIp,   // MQTT Broker server ip
-                                       mqttUsername,   // MQTT Broker User; Can be omitted if not needed
-                                       mqttPassword,   // MQTT Broker Password; Can be omitted if not needed
-                                       mqttClientName, // Client name that UNIQUELY identifies your device. macAddress.c_str() does
-                                                       // not work! The mqtt client name must be unique otherwise we get disconnects!
-                                       mqttBrokerPort);
+        mqttClient = new EspMQTTClient(mqttBrokerIp, mqttBrokerPort, mqttUsername, mqttPassword, mqttClientName);
 
         mqttClient->setMaxPacketSize(bufferSize); // default is only 128 bytes! When exeeding the message will not be published!
         mqttClient->enableDebuggingMessages(USE_DEBUG_MESSAGES > 0);
-        // The reconnection should be established after 100 ms.
-        mqttClient->setMqttReconnectionAttemptDelay(100);
+        mqttClient->setMqttReconnectionAttemptDelay(5000);
 
         mqttClient->setKeepAlive(30);
 
@@ -70,7 +66,9 @@ namespace IotZoo
     void MqttClient::enableLastWillMessage(const String& topic, const String& message,
                                            const bool retain) // Must be set before the first loop() call.
     {
-        return mqttClient->enableLastWillMessage(topic.c_str(), message.c_str(), retain);
+        lastWillTopic   = topic;
+        lastWillMessage = message;
+        mqttClient->enableLastWillMessage(lastWillTopic.c_str(), lastWillMessage.c_str(), retain);
     }
 
     bool MqttClient::publish(const String& topic, const String& payload, bool retain)
