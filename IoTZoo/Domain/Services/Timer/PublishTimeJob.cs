@@ -66,7 +66,14 @@ public class PublishTimeJob : MqttPublisher, IJob
                                             .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce)
                                             .Build();
 
-                    await MqttClient.PublishAsync(applicationMessage);
+                    try
+                    {
+                        await MqttClient.PublishAsync(applicationMessage);
+                    }
+                    catch (ObjectDisposedException ex) when (ex.ObjectName == "AsyncLockWaiter")
+                    {
+                        Logger.LogWarning("The MQTT connection became unavailable while publishing scheduled time topic {Topic}; delivery could not be confirmed.", strTopic);
+                    }
                 }
             }
         }

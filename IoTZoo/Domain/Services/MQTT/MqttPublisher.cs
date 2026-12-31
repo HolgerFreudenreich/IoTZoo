@@ -75,6 +75,33 @@ public class MqttPublisher : IMqttPublisher, IDisposable
 
     public void Dispose()
     {
-        MqttClient.DisconnectedAsync -= MqttClient_DisconnectedAsync;
+        IMqttClient client = MqttClient;
+        if (client is null)
+        {
+            return;
+        }
+        client.DisconnectedAsync -= MqttClient_DisconnectedAsync;
+        _ = CloseConnectionAsync(client);
+    }
+
+    private async Task CloseConnectionAsync(IMqttClient client)
+    {
+        try
+        {
+            // A connect which is still in progress would otherwise leave the connection open.
+            await Initialization;
+            if (client.IsConnected)
+            {
+                await client.DisconnectAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Disconnecting the MQTT client failed.");
+        }
+        finally
+        {
+            client.Dispose();
+        }
     }
 }

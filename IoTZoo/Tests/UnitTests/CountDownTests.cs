@@ -186,7 +186,6 @@ public class CountDownTests
             new MqttServerOptionsBuilder().WithDefaultEndpoint().WithDefaultEndpointPort(port).Build());
         var messages = new ConcurrentQueue<(string Topic, string Payload)>();
         var finishedReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var markerReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         server.InterceptingPublishAsync += args =>
         {
             var message = args.ApplicationMessage;
@@ -194,10 +193,6 @@ public class CountDownTests
             if (message.Topic == "iotzoo/picea/countdown_finished")
             {
                 finishedReceived.TrySetResult();
-            }
-            else if (message.Topic == "iotzoo/picea/test_marker")
-            {
-                markerReceived.TrySetResult();
             }
             return Task.CompletedTask;
         };
@@ -213,8 +208,12 @@ public class CountDownTests
             countdown.Completed += _ => completed.TrySetResult();
 
             await Task.WhenAll(finishedReceived.Task, completed.Task).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            await countdown.MqttClient.PublishAsync("iotzoo/picea/test_marker", "done");
-            await markerReceived.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            // A finished countdown must not leave its broker connection open.
+            for (int attempt = 0; attempt < 100 && (await server.GetClientsAsync()).Count > 0; attempt++)
+            {
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            }
+            Assert.Empty(await server.GetClientsAsync());
 
             var statuses = messages.Where(x => x.Topic == "iotzoo/picea/countdown_status").ToArray();
             var status = Assert.Single(statuses);

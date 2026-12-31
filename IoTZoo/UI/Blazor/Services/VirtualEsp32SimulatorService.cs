@@ -864,13 +864,24 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         {
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
+                if (!IsRunning)
+                {
+                    logger.LogWarning("Virtual ESP32 {MacAddress} lost its MQTT connection. Stop and restart it to reconnect.", MacAddress);
+                    break;
+                }
+
                 try
                 {
                     await PublishAliveAsync();
                 }
                 catch (Exception exception)
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                        break;
+
                     logger.LogError(exception, "Failed to send a heartbeat from virtual ESP32 {MacAddress}.", MacAddress);
+                    if (!IsRunning)
+                        break;
                 }
             }
         }

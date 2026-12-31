@@ -520,7 +520,7 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
             if (null != existingTimerService)
             {
                 // Cancel this timer.
-                existingTimerService.Stop();
+                existingTimerService.Dispose();
                 delayedMessages.Remove(existingTimerService);
                 rule.LastTriggerDateTime = DateTime.UtcNow;
                 return publishedTopic;
