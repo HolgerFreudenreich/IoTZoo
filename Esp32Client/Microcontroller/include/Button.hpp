@@ -36,7 +36,7 @@ namespace IotZoo
         ~Button() override;
 
         /// @brief interrupt is triggered.
-        void IRAM_ATTR onInterruptTriggered()
+        void onInterruptTriggered()
         {
             // The shared interrupt callback checks each button; count only its own press transition.
             bool isPressed = digitalRead(pin) == LOW;

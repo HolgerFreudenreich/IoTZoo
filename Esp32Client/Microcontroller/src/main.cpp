@@ -164,7 +164,7 @@ enum class DayMode
 // --------------------------------------------------------------------------------------------------------------------
 // Global variables
 // --------------------------------------------------------------------------------------------------------------------
-String firmwareVersion = "0.3.3";
+String firmwareVersion = "0.3.4";
 
 bool          doRestart         = false;
 unsigned long aliveCounter      = 0;
@@ -439,6 +439,7 @@ void addAliveNestedJsonObject(JsonDocument* jsonDocument)
     jsonObjectAlive["ReconnectionCount"]  = mqttClient->getConnectionEstablishedCount() - 1;
     jsonObjectAlive["AliveIntervalMs"]    = settings->getAliveIntervalMillis();
     jsonObjectAlive["AliveAckLedEnabled"] = settings->getAliveAckLedMode();
+    jsonObjectAlive["WifiRssiDbm"]        = WiFi.RSSI();
 }
 
 void addSupportedDevicesNestedJsonObject(JsonDocument* jsonDocument)

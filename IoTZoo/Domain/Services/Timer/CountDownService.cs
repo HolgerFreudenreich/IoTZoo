@@ -81,19 +81,31 @@ namespace Domain.Services.Timer
                 payload = JsonSerializer.Serialize(CountDownData);
             }
 
-            if (publish)
+            try
             {
-                await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{CountDownData.ProjectName}/{TopicConstants.COUNTDOWN_STATUS}", payload);
-            }
+                // Short countdowns can elapse before the client is connected.
+                await Initialization;
+                if (publish)
+                {
+                    await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{CountDownData.ProjectName}/{TopicConstants.COUNTDOWN_STATUS}", payload);
+                }
 
-            if (publishFinished)
-            {
-                await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{CountDownData.ProjectName}/{TopicConstants.COUNTDOWN_FINISHED}", CountDownData.CounterName);
+                if (publishFinished)
+                {
+                    await MqttClient.PublishAsync($"{DataTransferService.NamespaceName}/{CountDownData.ProjectName}/{TopicConstants.COUNTDOWN_FINISHED}", CountDownData.CounterName);
+                }
             }
-
-            if (finished)
+            catch (Exception ex)
             {
-                Dispose();
+                // An unhandled exception in an async void handler would terminate the process.
+                Logger.LogWarning(ex, "Publishing countdown {CounterName} failed.", CountDownData.CounterName);
+            }
+            finally
+            {
+                if (finished)
+                {
+                    Dispose();
+                }
             }
         }
 

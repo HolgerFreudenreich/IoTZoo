@@ -89,26 +89,48 @@ public class TopicChartDialogBase : ComponentBase
            BuildChart();
        }
 
+       private static bool TryParseChartValue(string? payload, out double value)
+       {
+           if (double.TryParse(payload, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+           {
+               return true;
+           }
+
+           if (bool.TryParse(payload, out bool booleanValue))
+           {
+               value = booleanValue ? 1 : 0;
+               return true;
+           }
+
+           value = default;
+           return false;
+       }
+
        private void BuildChart()
        {
            DateTime? start = StartDate?.Date + (StartTime ?? TimeSpan.Zero);
            DateTime? end = EndDate?.Date + (EndTime ?? TimeSpan.FromDays(1) - TimeSpan.FromTicks(1));
 
-           var numericEntries = Entries
-               .Where(e => double.TryParse(e.Payload, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-               .Where(e => start is null || e.DateReceived >= start)
-               .Where(e => end is null || e.DateReceived <= end)
-               .OrderBy(e => e.DateReceived)
+           var chartEntries = Entries
+               .Select(entry =>
+               {
+                   bool hasValue = TryParseChartValue(entry.Payload, out double value);
+                   return (Entry: entry, HasValue: hasValue, Value: value);
+               })
+               .Where(item => item.HasValue)
+               .Where(item => start is null || item.Entry.DateReceived >= start)
+               .Where(item => end is null || item.Entry.DateReceived <= end)
+               .OrderBy(item => item.Entry.DateReceived)
                .ToList();
 
-           ChartLabels = numericEntries.Select(e => e.DateReceived.ToString("HH:mm:ss")).ToArray();
+           ChartLabels = chartEntries.Select(item => item.Entry.DateReceived.ToString("HH:mm:ss")).ToArray();
            Series = new List<ChartSeries<double>>();
-           if (numericEntries.Count > 0)
+           if (chartEntries.Count > 0)
            {
                Series.Add(new ChartSeries<double>
                {
                    Name = Topic,
-                   Data = numericEntries.Select(e => double.Parse(e.Payload!, CultureInfo.InvariantCulture)).ToArray()
+                   Data = chartEntries.Select(item => item.Value).ToArray()
                });
            }
        }

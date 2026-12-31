@@ -22,6 +22,7 @@ using Domain.Services.MQTT;
 using IotZoo.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -415,10 +416,11 @@ public class VirtualEsp32SimulatorTests
             var aliveMessage = JsonSerializer.Deserialize<AliveMessage>(alive.ConvertPayloadToString())!;
             Assert.Equal(macAddress, aliveMessage.Microcontroller.MacAddress);
             Assert.NotNull(aliveMessage.SupportedDevices);
-            Assert.Equal(11, aliveMessage.SupportedDevices.Count);
+            Assert.Equal(12, aliveMessage.SupportedDevices.Count);
             Assert.True(aliveMessage.SupportedDevices["KeyPad"]);
             Assert.True(aliveMessage.SupportedDevices["OLED_SSD1306"]);
             Assert.True(aliveMessage.SupportedDevices["WS2818_PIXEL_MATRIX"]);
+            Assert.True(aliveMessage.SupportedDevices["REMOTE_GPIOS"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_4"]);
             Assert.True(aliveMessage.SupportedDevices["TM1637_6"]);
             Assert.True(aliveMessage.SupportedDevices["LCD160x"]);
@@ -486,6 +488,79 @@ public class VirtualEsp32SimulatorTests
             if (Directory.Exists(storeDirectory)) Directory.Delete(storeDirectory);
             string databaseDirectory = Path.Combine(root, "Database");
             if (Directory.Exists(databaseDirectory)) Directory.Delete(databaseDirectory);
+            if (Directory.Exists(root)) Directory.Delete(root);
+        }
+    }
+
+    [Fact]
+    public async Task BrokerDisconnectStopsHeartbeatErrorsAndSimulatorCanBeRestarted()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var server = new MqttServerFactory().CreateMqttServer(new MqttServerOptionsBuilder().WithDefaultEndpoint().WithDefaultEndpointPort(port).Build());
+        string root = Path.Combine(Path.GetTempPath(), "iotzoo-heartbeat-test-" + Guid.NewGuid().ToString("N"));
+        var environment = new Mock<IWebHostEnvironment>();
+        environment.SetupGet(x => x.ContentRootPath).Returns(root);
+        var store = new VirtualEsp32Store(environment.Object, Options.Create(new AppSettings { VirtualEsp32DataDirectory = root }));
+        var transfer = new Mock<IDataTransferService>();
+        transfer.SetupGet(x => x.NamespaceName).Returns("labor");
+        transfer.SetupGet(x => x.MqttBrokerSettings).Returns(new MqttBrokerSettings { Ip = "127.0.0.1", Port = port });
+        var logger = new Mock<ILogger<VirtualEsp32SimulatorService>>();
+        await using var simulator = new VirtualEsp32SimulatorService(transfer.Object, logger.Object, store);
+        const string mac = "02:00:00:00:00:01";
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        simulator.StateChanged += () =>
+        {
+            if (simulator.IsStarted && !simulator.IsRunning) disconnected.TrySetResult();
+        };
+
+        try
+        {
+            await server.StartAsync();
+            await simulator.StartAsync("first", mac);
+            Assert.True(simulator.IsRunning);
+            await server.StopAsync();
+            await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(32), TestContext.Current.CancellationToken);
+
+            Assert.True(simulator.IsStarted);
+            Assert.False(simulator.IsRunning);
+            logger.Verify(x => x.Log(LogLevel.Warning, It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("lost its MQTT connection")),
+                It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+            logger.Verify(x => x.Log(LogLevel.Error, It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("Failed to send a heartbeat")),
+                It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
+
+            await simulator.StopAsync();
+            server.Dispose();
+            server = new MqttServerFactory().CreateMqttServer(new MqttServerOptionsBuilder().WithDefaultEndpoint().WithDefaultEndpointPort(port).Build());
+            await server.StartAsync();
+            using var observer = new MqttClientFactory().CreateMqttClient();
+            var messages = Channel.CreateUnbounded<MqttApplicationMessage>();
+            observer.ApplicationMessageReceivedAsync += args =>
+            {
+                messages.Writer.TryWrite(args.ApplicationMessage);
+                return Task.CompletedTask;
+            };
+            await observer.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).Build(), TestContext.Current.CancellationToken);
+            await observer.SubscribeAsync($"labor/first/esp32/{mac}/#", MqttQualityOfServiceLevel.AtLeastOnce, TestContext.Current.CancellationToken);
+            await simulator.StartAsync("first", mac);
+            Assert.True(simulator.IsRunning);
+            string aliveTopic = $"labor/first/esp32/{mac}/alive";
+            await ReadMessage(messages, aliveTopic);
+            using var heartbeatTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            heartbeatTimeout.CancelAfter(TimeSpan.FromSeconds(20));
+            while ((await messages.Reader.ReadAsync(heartbeatTimeout.Token)).Topic != aliveTopic) { }
+        }
+        finally
+        {
+            await simulator.StopAsync();
+            await server.StopAsync();
+            server.Dispose();
+            await store.DeleteAsync(mac);
             if (Directory.Exists(root)) Directory.Delete(root);
         }
     }
