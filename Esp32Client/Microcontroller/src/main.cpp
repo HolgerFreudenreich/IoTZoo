@@ -1,11 +1,15 @@
 // --------------------------------------------------------------------------------------------------------------------
 //      ____    ______   _____
 //     /  _/___/_  __/  /__  / ____  ____
-//     / // __ \/ /       / / / __ \/ __ \  P L A Y G R O U N D
+//     / // __ \/ /       / / / __ \/ __ /
 //   _/ // /_/ / /       / /_/ /_/ / /_/ /
-//  /___/\____/_/       /____|____/\____/   (c) 2025 - 2026 Holger Freudenreich under the MIT licence.
-//
+//  /___/\____/_/       /____|____/\____/   P L A Y G R O U N D
 // --------------------------------------------------------------------------------------------------------------------
+// Connect «Things» with microcontrollers in a simple way.
+// --------------------------------------------------------------------------------------------------------------------
+// (c) 2025 - 2027 Holger Freudenreich under the MIT license
+// --------------------------------------------------------------------------------------------------------------------
+
 // Firmware for ESP8266 and ESP32 Microcontrollers
 // --------------------------------------------------------------------------------------------------------------------
 // --------------------------------------------------------------------------------------------------------------------
@@ -1994,10 +1998,12 @@ void processSerialProvisioning()
 }
 #endif
 
-#ifdef USE_REST_SERVER
+static const unsigned long wifiRetryIntervalMs = 15000;
+unsigned long lastWifiConnectionAttempt = 0;
+
 void connectToWiFi()
 {
-    WiFi.mode(WIFI_STA);
+    lastWifiConnectionAttempt = millis();
     String wifiSsid = settings->getWifiSsid(ssid);
     if (wifiSsid.length() == 0)
     {
@@ -2006,11 +2012,26 @@ void connectToWiFi()
     }
 
     String wifiPassword = settings->getWifiPassword(password);
-    debug("Connecting to configured Wi-Fi network");
-    WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
-    WiFi.setAutoReconnect(true);
-}
+    if (!WiFi.mode(WIFI_STA))
+    {
+        debug("Failed to enable Wi-Fi station mode");
+        return;
+    }
+#ifdef ESP8266
+    WiFi.hostname(macAddress.c_str());
+#else
+    WiFi.setHostname(macAddress.c_str());
 #endif
+    if (!WiFi.setAutoReconnect(true))
+    {
+        Serial.println("Failed to enable automatic Wi-Fi reconnection");
+    }
+    debug("Connecting to configured Wi-Fi network");
+    if (WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str()) == WL_CONNECT_FAILED)
+    {
+        debug("Failed to start Wi-Fi connection; will retry");
+    }
+}
 
 #ifdef USE_BLE_HEART_RATE_SENSOR
 /// @brief Callback from the heart rate sensor (heart rate changed)
@@ -2103,8 +2124,9 @@ void setup()
 
 #endif // ERASE_FLASH
 
-#if defined(USE_REST_SERVER)
     connectToWiFi();
+
+#if defined(USE_REST_SERVER)
     // Routing REST Server
 
     // REST interface
@@ -2150,14 +2172,13 @@ void setup()
     }
 
     static String mqttBrokerIp = settings->getMqttBrokerIp(MqttBrokerIpFallback);
-    static String wifiSsid = settings->getWifiSsid(ssid);
-    static String wifiPassword = settings->getWifiPassword(password);
     static String mqttUserName = settings->getMqttUserName(MqttUserName);
     static String mqttPassword = settings->getMqttPassword(MqttPassword);
 
-    mqttClient = new MqttClient(mqttClientName, wifiSsid.c_str(), wifiPassword.c_str(), mqttBrokerIp.c_str(),
+    mqttClient = new MqttClient(mqttClientName, mqttBrokerIp.c_str(),
                                 settings->getMqttBrokerPort(MqttBrokerPortFallback), mqttUserName.c_str(),
                                 mqttPassword.c_str());
+    mqttClient->enableLastWillMessage(getBaseTopic() + "/terminated", "SHUTDOWN");
 
     debug("BaseTopic: " + getBaseTopic());
 #endif // USE_MQTT
@@ -2209,9 +2230,6 @@ void registerTopics()
     {
         return;
     }
-
-    String lastWillTopic = getBaseTopic() + "/terminated";
-    mqttClient->enableLastWillMessage(lastWillTopic.c_str(), "SHUTDOWN", 0);
 
     // so now the IOTZOO client knows this microcontroller.
     // ... let's tell it more about the connected devices and what you can do with it...
@@ -2483,14 +2501,15 @@ void loop()
 
         if (WiFi.status() != WL_CONNECTED)
         {
-            debug("🛜 🚫");
+            if (millis() - lastWifiConnectionAttempt >= wifiRetryIntervalMs)
+            {
+                debug("Wi-Fi disconnected; retrying connection");
+                connectToWiFi();
+            }
         }
         else
         {
-            if (DebugHelper::debugLevel >= 3)
-            {
-                debug("🛜 ✅");
-            }
+            lastWifiConnectionAttempt = millis();
         }
 
 #ifdef USE_INTERNAL_MQTT
@@ -2509,13 +2528,6 @@ void loop()
 
 #if defined(USE_MQTT)
         mqttClient->loop();
-#ifndef USE_INTERNAL_MQTT
-        if (millis() - lastLoopStartTime > 10000)
-        {
-            debug("BROKEN MQTT");
-            restart();
-        }
-#endif
         if (!mqttClient->isConnected())
         {
             debug("⚠" << mqttClient->getConnectionEstablishedCount() << _EndLineCode::endl);
