@@ -84,10 +84,12 @@ public class CountDownTests
         var server = new MqttServerFactory().CreateMqttServer(
             new MqttServerOptionsBuilder().WithDefaultEndpoint().WithDefaultEndpointPort(port).Build());
         var messages = new ConcurrentQueue<(string Topic, string Payload)>();
+        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         server.InterceptingPublishAsync += args =>
         {
             var message = args.ApplicationMessage;
             messages.Enqueue((message.Topic, Encoding.UTF8.GetString(message.Payload.ToArray())));
+            if (messages.Count >= 6) received.TrySetResult();
             return Task.CompletedTask;
         };
         await server.StartAsync();
@@ -155,6 +157,7 @@ public class CountDownTests
 
             Assert.Equal(new[] { "10", "20", "30", "40", "50", "[{\"value\":10}]" },
                 result.TargetPayloads.Select(topic => topic!.Payload));
+            await received.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
             Assert.Equal(new[]
             {
                 ("iotzoo/picea/integer_target", "10"),

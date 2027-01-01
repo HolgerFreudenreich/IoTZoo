@@ -1,0 +1,444 @@
+@page "/AiProjectAssistant"
+@using Domain.Interfaces
+@using Domain.Interfaces.Crud
+@using Domain.Pocos
+@using IotZoo.Components
+@using IotZoo.Services
+@implements IDisposable
+@inject AiProjectPlanner Planner
+@inject AiProjectRuleSetup RuleSetup
+@inject AiVirtualProjectSetup VirtualSetup
+@inject VirtualEsp32Manager Simulator
+@inject IProjectCrudService ProjectService
+@inject IKnownMicrocontrollerCrudService ControllerService
+@inject IDataTransferService Data
+@inject ILogger<AiProjectAssistant> Logger
+
+<PageTitle>AI project assistant</PageTitle>
+<MudText Typo="Typo.h4">AI project assistant</MudText>
+<MudText Class="mt-3">Describe what you want to build. This prototype supports random numbers, fixed text or the alphabet on a TM1637 four-digit display, a button counter (optionally in steps, for example by 3) or countdown on a TM1637 four-digit display, a button controlling a buzzer, or the minutes, hours or days until a date, or a timer in seconds or minutes, or the minutes until sunrise or sunset. Configure the AI provider under <MudLink Href="/Settings">Settings</MudLink>.</MudText>
+<MudText Class="mt-2">For custom C# scripts, use the <MudLink Href="/AiScriptAssistant">AI Script Assistant</MudLink>.</MudText>
+<MudAlert Severity="Severity.Info" Class="mt-3">Your description is sent to the configured AI provider when you request a proposal. Do not include passwords or other sensitive information. The AI can make mistakes; check the proposal before using it.</MudAlert>
+<MudText Class="mt-4">Example: I would like a 10-minute countdown. The remaining time should be displayed on a TM1637 4-digit display. Once the time has elapsed, a buzzer should sound for 5 seconds at a frequency of 2500 Hz.</MudText>
+<MudTextField T="string" Label="What would you like to build?" Value="@description" ValueChanged="DescriptionChanged" Lines="4" MaxLength="2000" Variant="Variant.Outlined" Class="mt-2" Disabled="@busy" />
+@if (plan is not null)
+{
+   <MudPaper Class="pa-4 mt-3" Outlined="true">
+      <MudText Typo="Typo.h6">What the AI understood</MudText>
+      <MudText>@plan.Explanation</MudText>
+      <MudText Typo="Typo.caption">This is an AI interpretation, not a guarantee. Only the behavior listed in the proposal below will be configured.</MudText>
+   </MudPaper>
+}
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="GenerateAsync" Disabled="@busy">Create proposal</MudButton>
+@if (generating)
+{
+   <div class="mt-3" role="status" aria-live="polite">
+      <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+      <span>Waiting for the AI provider to create a proposal. The request timeout can be changed in Settings.</span>
+   </div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+   <MudAlert Severity="Severity.Error" Class="mt-3">@error</MudAlert>
+}
+@if (!string.IsNullOrEmpty(message))
+{
+   <MudAlert Severity="Severity.Success" Class="mt-3">@message</MudAlert>
+}
+@if (virtualProjectName is not null)
+{
+   var instance = Simulator.Instances.FirstOrDefault(item => item.MacAddress == virtualMac && item.ProjectName == virtualProjectName);
+   <MudPaper Class="pa-4 mt-4" Outlined="true">
+      <MudText Typo="Typo.h6">Virtual project: @virtualProjectName</MudText>
+      <MudText>ESP32 @virtualMac — @(instance?.IsRunning == true ? "connected" : "stopped or disconnected")</MudText>
+      @if (instance?.IsRunning == true && instance.ButtonCounters.TryGetValue(0, out var counter))
+      {
+         <ToggleButton Label="Virtual button #0" Topic="@instance.GetButtonCounterTopic(0)" Message="@counter.ToString(System.Globalization.CultureInfo.InvariantCulture)" OnPress="@(() => PressVirtualButtonAsync(instance))" />
+         <MudText>Button presses: @counter</MudText>
+      }
+      @if (instance is not null && instance.DisplayValues.TryGetValue(0, out var display))
+      {
+         <TM1637_4Display Value="@display" Level="@(instance.DisplayLevels.TryGetValue(0, out var level) ? level : (int?)null)" Text="@(instance.DisplayTexts.TryGetValue(0, out var text) ? text : null)" DigitOverrides="@(instance.DisplayDigits.TryGetValue(0, out var digits) ? digits : null)" Label="Virtual TM1637 #0" />
+         @if (instance.DisplayDigits.TryGetValue(0, out var shownDigits) && shownDigits.Count > 0)
+         {
+            <MudText>Digit updates: @string.Join(", ", shownDigits.OrderBy(item => item.Key).Select(item => $"{item.Key}: {item.Value}"))</MudText>
+         }
+         @if (instance.DisplayLevels.TryGetValue(0, out var displayLevel))
+         {
+            <MudText>Display level: @displayLevel%</MudText>
+         }
+         else if (instance.DisplayTexts.TryGetValue(0, out var displayText))
+         {
+            <MudText>Display text: @displayText</MudText>
+         }
+         else
+         {
+            <MudText>Display value: @display</MudText>
+         }
+      }
+      @if (instance is not null && instance.Display6Values.TryGetValue(0, out var display6))
+      {
+         <TM1637_6Display Value="@display6" Label="Virtual TM1637-6 #0" />
+         <MudText>Display value: @display6</MudText>
+      }
+      @if (instance is not null && instance.BuzzerIndexes.Contains(0))
+      {
+         <Buzzer @key="instance" Label="Virtual buzzer #0" Simulator="instance" DeviceIndex="0" />
+      }
+      @if (instance?.RegistrationError is not null)
+      {
+         <MudAlert Severity="Severity.Error">@instance.RegistrationError</MudAlert>
+      }
+      <MudText Typo="Typo.body2">The project, enabled rule and virtual controller are saved. Manage them under Projects, Rules and <MudLink Href="/VirtualESP32Simulator">Virtual ESP32 Simulator</MudLink>.</MudText>
+   </MudPaper>
+}
+@if (plan is not null)
+{
+   <MudPaper Class="pa-4 mt-4" Outlined="true">
+      <MudText Typo="Typo.h6">Proposal</MudText>
+      @if (plan.Scenario == "unsupported")
+      {
+         <MudAlert Severity="Severity.Warning" Class="mt-3">This request cannot be set up by the prototype. Try a supported scenario and describe the desired behavior explicitly.</MudAlert>
+      }
+      else
+      {
+         var (rule, previewError) = PreviewRule();
+         <MudText Class="mt-3"><b>Behavior:</b> @(IsButtonRandomDisplay ? $"Each button press generates and displays one random integer from {plan.RandomMinimum} to {plan.RandomMaximum}, inclusive. The same number may appear again." : IsRandomDisplay ? $"When the ESP32 starts, generate and display one random integer from {plan.RandomMinimum} to {plan.RandomMaximum}, inclusive." : IsDisplayDigit ? $"Show {plan.DisplayText} at digit {plan.DisplayPosition} (counting from the left) when the ESP32 starts. The other digits are unchanged." : IsAlphabet ? $"Show uppercase A to Z in digit {plan.DisplayPosition} (counting from the left), one letter per second, then repeat from A. The other digits are unchanged." : IsDisplayText ? $"Show {plan.DisplayText} on the four-digit display when the ESP32 starts." : plan.Sweep is { } sweep ? $"Each button press plays {sweep.TotalDurationMs} ms: {sweep.StartHz}–{sweep.EndHz} Hz in {sweep.StepHz} Hz steps of {sweep.StepDurationMs} ms, restarting at {sweep.StartHz} Hz after {sweep.EndHz} Hz." : IsSunCountdown ? $"Show the {(plan.HoursMinutes ? "hours and minutes (hh:mm)" : "minutes")} remaining until the next {plan.SunEvent}; updated every minute." : plan.DurationSeconds is int seconds ? $"Timer of {seconds} seconds, starting when you click Try in a virtual project or Save disabled rules; {(plan.Level ? "show the remaining fraction as a level from 100% to 0%" : plan.Clock ? "show the remaining time as mm:ss" : "show the remaining seconds")}, update every second and stop at zero." : plan.DurationMinutes is int duration ? $"Timer of {duration} minutes, starting when you click Try in a virtual project or Save disabled rules; show the remaining minutes, update every 10 seconds and stop at zero." : IsTimeCountdown ? $"Show the {plan.Unit} remaining until {plan.Target:yyyy-MM-dd HH:mm} (local time of the IoTZoo server); update every 10 seconds and stop at zero." : plan.Scenario == "button_countdown" ? $"Start at {plan.StartValue}; decrease by one per button press and stop at zero. Reset on restart." : plan.Scenario == "button_counter" ? (plan.Step == 1 ? "Display the button press counter on a TM1637 four-digit display." : $"Increase the number on a TM1637 four-digit display by {plan.Step} on each button press.") : "On each button press: 1000 Hz for 200 ms, a 500 ms pause, then 2000 Hz for 100 ms.")</MudText>
+         @if (plan.Sweep is not null)
+         {
+            <MudAlert Severity="Severity.Warning">This is a square-wave frequency sweep, not a sinusoidal waveform. It is an alternative requiring updated ESP32 firmware; the ESP32 is occupied during playback. The range repeats until the requested total duration has elapsed.</MudAlert>
+            <MudCheckBox T="bool" @bind-Value="acceptSquareWave" Label="I accept the square-wave alternative" Disabled="@busy" />
+         }
+         @if (plan.Clock)
+         {
+            <MudAlert Severity="Severity.Info">Physical hardware needs updated ESP32 firmware, otherwise leading zeros are missing in the last minute.</MudAlert>
+         }
+         @if (plan.Level || plan.CompletionText is not null)
+         {
+            <MudText><b>At the end:</b> @(plan.CompletionText is null ? "The level becomes empty; no text is configured." : $"Show {plan.CompletionText} using the display text topic.")</MudText>
+         }
+         @if (plan.CompletionText?.Length > 4)
+         {
+            <MudText>The completion text scrolls once across the four-digit display, then clears.</MudText>
+         }
+         @if (plan.CompletionBeep is not null)
+         {
+            <MudText><b>Completion beep:</b> @plan.CompletionBeep.FrequencyHz Hz for @plan.CompletionBeep.DurationMs ms, once @(plan.CompletionText is null ? "after the timer ends" : "after the display text").</MudText>
+            <MudAlert Severity="Severity.Info">The beep rule disables itself before sending. If IoTZoo or MQTT is interrupted, the sound may be missed; it will not automatically replay. Enable audio in the browser to hear the virtual buzzer.</MudAlert>
+         }
+         <MudText><b>Components:</b> ESP32 DevKit, @(HasButton ? "momentary normally-open button, " : "")@(IsBuzzerOutput ? "compatible passive buzzer module" : UsesSixDigits ? "3.3 V-compatible TM1637 six-digit module" : "3.3 V-compatible TM1637 four-digit module")@(plan.CompletionBeep is not null ? ", compatible passive buzzer module" : ""), suitable jumper wires and breadboard as needed.</MudText>
+         @if (IsButtonRandomDisplay)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">IoTZoo generates a number for each received button event. IoTZoo and MQTT must be connected; missed events are not replayed. No random number is generated before the first press.</MudAlert>
+         }
+         @if (IsRandomDisplay)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">IoTZoo generates the number when it receives the ESP32 start event. After enabling and applying the physical rule, restart the ESP32 while IoTZoo and MQTT are connected. Missed events are not replayed; another display command can overwrite the number.</MudAlert>
+         }
+         @if (IsDisplayDigit)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">Updated ESP32 firmware is required. Letters are approximated on seven segments. Enable and apply the rule, then restart the ESP32 while IoTZoo and MQTT are connected.</MudAlert>
+         }
+         @if (IsAlphabet)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">Updated ESP32 firmware is required. Letters are approximated on seven segments. IoTZoo and MQTT must stay connected; delayed or missed timer events delay the sequence. It starts at A when IoTZoo starts and may take up to one second to appear.</MudAlert>
+         }
+         @if (IsDisplayText)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">The display uses seven-segment approximations for letters. Keep IoTZoo and MQTT connected; after enabling and applying the physical rule, restart the ESP32 to show the text.</MudAlert>
+         }
+         @if (IsSunCountdown)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">IoTZoo calculates the time for the location set under <MudLink Href="/SetLocation">Location</MudLink>; please check it. The value is published once a minute, so the display can stay empty for up to a minute. IoTZoo and MQTT must be running.</MudAlert>
+         }
+         @if (IsTimeCountdown)
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">The IoTZoo server calculates the remaining time, so IoTZoo and MQTT must be running. Check that the server time and time zone are correct.</MudAlert>
+         }
+         @if (plan.Scenario == "button_countdown")
+         {
+            <MudAlert Severity="Severity.Info" Class="mt-3">The countdown uses three rules and a fixed built-in operation. It resets when IoTZoo or the ESP32 starts. MQTT must be connected; missed, delayed or out-of-order messages can cause an incorrect count. Do not rely on it for exact or safety-critical counting. After enabling the physical rules, restart the ESP32 to initialize the display.</MudAlert>
+         }
+         <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="CreateVirtualAsync" Disabled="@(busy || (plan.Sweep is not null && !acceptSquareWave))">Try in a virtual project</MudButton>
+         <MudText Typo="Typo.body2">Requires a connected MQTT broker and configured namespace. Creates a separate persistent project, virtual ESP32 and enabled rules; applies the current rules. Each click creates a new project. No physical hardware is required.</MudText>
+         <MudText Typo="Typo.h6" Class="mt-4">Physical hardware option</MudText>
+         <MudAlert Severity="Severity.Warning" Class="mt-3">Disconnect power before wiring. This is an example for an ESP32 DevKit, not a verified wiring for your specific board or module. Check the actual pinout, GPIO availability and supply requirements. ESP32 GPIOs are not 5 V tolerant. Never connect mains or an unknown load. Do not use the example if its electrical compatibility is uncertain.</MudAlert>
+         <ConnectedDeviceWiringDiagram Devices="@DiagramDevices" ShowDemo1PowerWiring="@IsBuzzerOutput" />
+         @if (!IsBuzzerOutput)
+         {
+            <MudText Class="mt-2">Additional power and ground wiring, only for a confirmed 3.3 V-compatible TM1637 module. Check the module labels and its pull-up voltage; do not connect a 5 V pull-up to an ESP32 GPIO.</MudText>
+            <AiTm1637PowerWiring ShowButton="@HasButton" />
+         }
+         <MudAlert Severity="Severity.Info" Class="mt-3">The diagram proposes the default pins; it does not read or change the ESP32 configuration. In Known Microcontrollers, configure the devices and pins shown above, verify that the firmware supports them, and confirm the actual device indices. Existing connections may conflict. @(HasButton && !IsBuzzerOutput ? "The display shows “over” above 9999. The button counter may reset on restart." : "")</MudAlert>
+         <div style="max-width:500px;">
+            <MudSelect T="string" Label="Project" Value="@projectName" ValueChanged="ProjectChangedAsync" Class="mt-3" Disabled="@busy">
+               @foreach (var project in projects)
+               {
+                  <MudSelectItem T="string" Value="@project.ProjectName">@project.ProjectName</MudSelectItem>
+               }
+            </MudSelect>
+            <MudSelect T="string" Label="Registered ESP32" @bind-Value="mac" Class="mt-3" Disabled="@busy">
+               @foreach (var controller in controllers)
+               {
+                  <MudSelectItem T="string" Value="@controller.MacAddress">@controller.MacAddress (@controller.BoardType)</MudSelectItem>
+               }
+            </MudSelect>
+            @if (HasButton)
+            {
+               <MudNumericField T="int" Label="Button index" @bind-Value="buttonIndex" Min="0" Max="9" Class="mt-3" Disabled="@busy" />
+            }
+            <MudNumericField T="int" Label="@(IsBuzzerOutput ? "Buzzer index" : "TM1637 index")" @bind-Value="outputIndex" Min="0" Max="9" Class="mt-3" Disabled="@busy" />
+            @if (plan.CompletionBeep is not null)
+            {
+               <MudNumericField T="int" Label="Buzzer index" @bind-Value="buzzerIndex" Min="0" Max="9" Class="mt-3" Disabled="@busy" />
+            }
+         </div>
+         @if (rule is not null)
+         {
+            <MudText Typo="Typo.h6" Class="mt-4">Rule preview (disabled)</MudText>
+            <MudText>Source: @rule.SourceTopic</MudText>
+            <MudText>Target: @rule.TargetTopic</MudText>
+            <MudText>Payload: @rule.TargetPayload</MudText>
+            @if (plan.Scenario == "button_countdown")
+            {
+               @foreach (var resetRule in AiProjectRuleSetup.CreateCountdownRules(Data.NamespaceName, projectName, mac, buttonIndex, outputIndex, plan.StartValue!.Value).Skip(1))
+               {
+                  <MudText>Initialization: @resetRule.SourceTopic → @resetRule.TargetTopic; payload: @resetRule.TargetPayload</MudText>
+               }
+            }
+            else if (IsTimeCountdown)
+            {
+               @foreach (var timerRule in AiProjectRuleSetup.CreateTimeCountdownRules(Data.NamespaceName, projectName, mac, outputIndex, CountdownTarget, plan.Unit!, UsesSixDigits, plan.Level ? plan.DurationSeconds : null, plan.CompletionText, plan.CompletionBeep, buzzerIndex, plan.Clock).Skip(1))
+               {
+                  <MudText>Rule: @timerRule.SourceTopic → @timerRule.TargetTopic; payload: @timerRule.TargetPayload</MudText>
+               }
+            }
+         }
+         @if (previewError is not null)
+         {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@previewError</MudAlert>
+         }
+         <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" OnClick="SaveAsync" Disabled="@(busy || rule is null || (plan.Sweep is not null && !acceptSquareWave))">@(plan.Scenario == "button_countdown" || IsTimeCountdown ? "Save disabled rules" : "Save disabled rule")</MudButton>
+         <MudText Class="mt-2">After reviewing the wiring and device configuration, enable all saved rules on the Rules page and apply them.</MudText>
+      }
+   </MudPaper>
+}
+
+@code {
+   private string description = string.Empty;
+   private string projectName = string.Empty;
+   private string mac = string.Empty;
+   private int buttonIndex;
+   private int outputIndex;
+   private int buzzerIndex;
+   private bool busy;
+   private bool generating;
+   private bool acceptSquareWave;
+   private string? error;
+   private string? message;
+   private AiPlanResult? plan;
+   private string? virtualProjectName;
+   private string? virtualMac;
+   private List<Project> projects = new();
+   private List<KnownMicrocontroller> controllers = new();
+
+   private bool IsTimeCountdown => plan?.Scenario == AiProjectPlanner.ScenarioTimeCountdown;
+
+   private bool IsSunCountdown => plan?.Scenario == AiProjectPlanner.ScenarioSunCountdown;
+
+   private bool IsDisplayText => plan?.Scenario == AiProjectPlanner.ScenarioDisplayText;
+
+   private bool IsAlphabet => plan?.Scenario == AiProjectPlanner.ScenarioAlphabet;
+
+   private bool IsDisplayDigit => plan?.Scenario == AiProjectPlanner.ScenarioDisplayDigit;
+
+   private bool IsRandomDisplay => plan?.Scenario == AiProjectPlanner.ScenarioRandomDisplay;
+
+   private bool IsButtonRandomDisplay => plan?.Scenario == AiProjectPlanner.ScenarioButtonRandomDisplay;
+
+   private bool HasButton => !IsTimeCountdown && !IsSunCountdown && !IsDisplayText && !IsAlphabet && !IsDisplayDigit && !IsRandomDisplay;
+
+   private bool IsBuzzerOutput => plan?.Scenario is "button_buzzer" or "buzzer_sweep";
+
+   // A timer starts when the rules are created.
+   private DateTime CountdownTarget => plan!.Target ?? (plan.DurationSeconds is int seconds
+      ? Domain.Services.RuleEngine.TimeCountdownOperation.TargetAfterSeconds(seconds, TimeProvider.System)
+      : Domain.Services.RuleEngine.TimeCountdownOperation.TargetAfter(plan.DurationMinutes!.Value, TimeProvider.System));
+
+   // The plan was validated against the six-digit limit; the target may since have passed.
+   private bool UsesSixDigits => IsTimeCountdown && !plan!.Level &&
+      Domain.Services.RuleEngine.TimeCountdownOperation.Remaining(CountdownTarget, plan.Unit!, TimeProvider.System) > 9999;
+
+   private IReadOnlyList<ConnectedDevice> DiagramDevices
+   {
+      get
+      {
+         var button = ConnectedDevices.FromButton();
+         button.DeviceIndex = buttonIndex;
+         var output = IsBuzzerOutput ? ConnectedDevices.FromBuzzer()
+            : UsesSixDigits ? ConnectedDevices.FromTM1637_6() : ConnectedDevices.FromTM1637_4();
+         output.DeviceIndex = outputIndex;
+         var devices = HasButton ? new List<ConnectedDevice> { button, output } : new List<ConnectedDevice> { output };
+         if (plan?.CompletionBeep is not null)
+         {
+            var buzzer = ConnectedDevices.FromBuzzer();
+            buzzer.DeviceIndex = buzzerIndex;
+            devices.Add(buzzer);
+         }
+         return devices;
+      }
+   }
+
+   protected override async Task OnInitializedAsync()
+   {
+      Simulator.StateChanged += OnSimulatorStateChanged;
+      try { projects = await ProjectService.LoadProjects(); }
+      catch (Exception ex) { Logger.LogError(ex, "Could not load projects for AI assistant"); error = "Could not load projects. Check the application log."; }
+   }
+
+   private async Task ProjectChangedAsync(string value)
+   {
+      projectName = value;
+      mac = string.Empty;
+      controllers.Clear();
+      error = null;
+      try
+      {
+         var project = projects.FirstOrDefault(item => item.ProjectName == value);
+         if (project is not null) controllers = await ControllerService.GetMicrocontrollers(project);
+      }
+      catch (Exception ex) { Logger.LogError(ex, "Could not load registered controllers for AI assistant"); error = "Could not load controllers. Check the application log."; }
+   }
+
+   private void DescriptionChanged(string value)
+   {
+      description = value;
+      plan = null;
+      message = null;
+   }
+
+   private async Task GenerateAsync()
+   {
+      busy = true;
+      generating = true;
+      acceptSquareWave = false;
+      plan = null;
+      error = null;
+      message = null;
+      try { plan = await Planner.PlanAsync(description); }
+      catch (Exception ex) { Logger.LogWarning("AI proposal failed: {ErrorType}", ex.GetType().Name); error = ex.Message; }
+      finally { generating = false; busy = false; }
+   }
+
+   private (Rule? Rule, string? Error) PreviewRule()
+   {
+      if (string.IsNullOrWhiteSpace(projectName) || string.IsNullOrWhiteSpace(mac)) return (null, null);
+      try
+      {
+         if (IsRandomDisplay || IsButtonRandomDisplay)
+            return (AiProjectRuleSetup.CreateRandomDisplayRule(Data.NamespaceName, projectName, mac, outputIndex, plan!.RandomMinimum!.Value, plan.RandomMaximum!.Value, IsButtonRandomDisplay ? buttonIndex : null), null);
+         if (IsDisplayDigit)
+            return (AiProjectRuleSetup.CreateDisplayDigitRule(Data.NamespaceName, projectName, mac, outputIndex, plan!.DisplayPosition, plan.DisplayText!), null);
+         if (IsAlphabet)
+            return (AiProjectRuleSetup.CreateAlphabetRule(Data.NamespaceName, projectName, mac, outputIndex, plan!.DisplayPosition), null);
+         if (IsDisplayText)
+            return (AiProjectRuleSetup.CreateDisplayTextRule(Data.NamespaceName, projectName, mac, outputIndex, plan!.DisplayText!), null);
+         if (plan?.Sweep is { } sweep)
+            return (AiProjectRuleSetup.CreateBuzzerSweepRule(Data.NamespaceName, projectName, mac, buttonIndex, outputIndex, sweep), null);
+         if (IsSunCountdown)
+            return (AiProjectRuleSetup.CreateSunCountdownRule(Data.NamespaceName, projectName, mac, outputIndex, plan!.SunEvent!, plan.HoursMinutes), null);
+         if (IsTimeCountdown)
+            return (AiProjectRuleSetup.CreateTimeCountdownRules(Data.NamespaceName, projectName, mac, outputIndex, CountdownTarget, plan!.Unit!, UsesSixDigits, plan.Level ? plan.DurationSeconds : null, plan.CompletionText, plan.CompletionBeep, buzzerIndex, plan.Clock)[0], null);
+         return (plan!.Scenario == "button_countdown"
+            ? AiProjectRuleSetup.CreateCountdownRules(Data.NamespaceName, projectName, mac, buttonIndex, outputIndex, plan.StartValue ?? throw new InvalidOperationException("A countdown start value is required."))[0]
+            : AiProjectRuleSetup.CreateRule(plan.Scenario, Data.NamespaceName, projectName, mac, buttonIndex, outputIndex, plan.Step), null);
+      }
+      catch (InvalidOperationException ex) { return (null, ex.Message); }
+   }
+
+   private async Task CreateVirtualAsync()
+   {
+      if (plan is null || plan.Scenario == "unsupported" || (plan.Sweep is not null && !acceptSquareWave)) return;
+      busy = true;
+      error = null;
+      message = null;
+      try
+      {
+         bool timeCountdown = IsTimeCountdown;
+         var instance = await VirtualSetup.CreateAsync(plan.Scenario, plan.Explanation, plan.StartValue, timeCountdown ? CountdownTarget : null, plan.Unit, plan.Step, plan.SunEvent, plan.HoursMinutes, plan.Level ? plan.DurationSeconds : null, plan.CompletionText, plan.CompletionBeep, plan.Sweep, plan.DisplayText, plan.DisplayPosition, plan.RandomMinimum, plan.RandomMaximum, plan.Clock);
+         virtualProjectName = instance.ProjectName;
+         virtualMac = instance.MacAddress;
+         message = IsRandomDisplay ? "Virtual project started. A random number is displayed." : IsDisplayDigit ? "Virtual project started. The character is sent when the ESP32 starts." : IsAlphabet ? "Virtual project started. The alphabet appears when the next timer event arrives." : IsDisplayText ? "Virtual project started. The text is displayed." : IsSunCountdown ? "Virtual project started. The display is updated within a minute." : timeCountdown ? "Virtual project started. The display updates automatically." : "Virtual project started. Press the virtual button to try it.";
+      }
+      catch (Exception ex) { Logger.LogError(ex, "Could not create AI virtual project"); error = ex.Message; }
+      finally { busy = false; }
+   }
+
+   private async Task PressVirtualButtonAsync(VirtualEsp32SimulatorService instance)
+   {
+      try { await instance.PressButtonAsync(0); }
+      catch (Exception ex) { Logger.LogError(ex, "Could not press AI virtual button"); error = "Could not press the virtual button. Check the connection and application log."; }
+   }
+
+   private void OnSimulatorStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+   public void Dispose() => Simulator.StateChanged -= OnSimulatorStateChanged;
+
+   private async Task SaveAsync()
+   {
+      if (plan is null || plan.Scenario == "unsupported" || (plan.Sweep is not null && !acceptSquareWave)) return;
+      busy = true;
+      error = null;
+      message = null;
+      try
+      {
+         if (IsRandomDisplay || IsButtonRandomDisplay)
+         {
+            await RuleSetup.SaveRandomDisplayAsync(projectName, mac, outputIndex, plan.RandomMinimum!.Value, plan.RandomMaximum!.Value, IsButtonRandomDisplay ? buttonIndex : null);
+            message = IsButtonRandomDisplay ? "The random number rule was saved disabled. Configure the button and display, then enable and apply the rule." : "The random number rule was saved disabled. Enable and apply it, then restart the ESP32.";
+         }
+         else if (IsDisplayDigit)
+         {
+            await RuleSetup.SaveDisplayDigitAsync(projectName, mac, outputIndex, plan.DisplayPosition, plan.DisplayText!);
+            message = "The digit rule was saved disabled. Enable and apply it, then restart the ESP32.";
+         }
+         else if (IsAlphabet)
+         {
+            await RuleSetup.SaveAlphabetAsync(projectName, mac, outputIndex, plan.DisplayPosition);
+            message = "The alphabet rule was saved disabled. Configure the display, then enable and apply the rule.";
+         }
+         else if (IsDisplayText)
+         {
+            await RuleSetup.SaveDisplayTextAsync(projectName, mac, outputIndex, plan.DisplayText!);
+            message = "The text rule was saved disabled. Enable and apply it, then restart the ESP32 to show the text.";
+         }
+         else if (plan.Sweep is { } sweep)
+         {
+            await RuleSetup.SaveBuzzerSweepAsync(projectName, mac, buttonIndex, outputIndex, sweep);
+            message = "The buzzer sweep rule was saved disabled. Configure the devices, then enable and apply the rule.";
+         }
+         else if (IsSunCountdown)
+         {
+            await RuleSetup.SaveSunCountdownAsync(projectName, mac, outputIndex, plan.SunEvent!, plan.HoursMinutes);
+            message = "The rule was saved disabled. Configure the display, then enable and apply it on the Rules page.";
+         }
+         else if (IsTimeCountdown)
+         {
+            var savedRules = await RuleSetup.SaveTimeCountdownAsync(projectName, mac, outputIndex, CountdownTarget, plan.Unit!, plan.Level ? plan.DurationSeconds : null, plan.CompletionText, plan.CompletionBeep, buzzerIndex, plan.Clock);
+            message = $"{savedRules.Count} countdown rules were saved disabled. Configure the display, then enable and apply all rules on the Rules page.";
+         }
+         else if (plan.Scenario == "button_countdown")
+         {
+            await RuleSetup.SaveCountdownAsync(projectName, mac, buttonIndex, outputIndex, plan.StartValue ?? throw new InvalidOperationException("A countdown start value is required."));
+            message = "Three countdown rules were saved disabled. Enable and apply all of them, then restart the ESP32 to initialize the display.";
+         }
+         else
+         {
+            var rule = await RuleSetup.SaveAsync(plan.Scenario, projectName, mac, buttonIndex, outputIndex, plan.Step);
+            message = $"Rule {rule.RuleId} was saved disabled. Configure and verify the devices before enabling and applying it on the Rules page.";
+         }
+      }
+      catch (Exception ex) { Logger.LogError(ex, "Could not save AI assistant rule"); error = ex.Message; }
+      finally { busy = false; }
+   }
+}

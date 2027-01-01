@@ -92,6 +92,14 @@ public class RulesServiceMock : IRulesCrudService
       return Task.CompletedTask;
    }
 
+   public Task<bool> TryDisableEnabledRuleAsync(int ruleId)
+   {
+      var rule = rules.SingleOrDefault(item => item.RuleId == ruleId && item.Enabled);
+      if (rule is null) return Task.FromResult(false);
+      rule.Enabled = false;
+      return Task.FromResult(true);
+   }
+
    public Task Delete(Rule rule)
    {
       var existingRule = (from data in rules where data.RuleId == rule.RuleId select data).SingleOrDefault();

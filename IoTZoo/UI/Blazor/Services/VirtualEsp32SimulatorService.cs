@@ -83,6 +83,12 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
     public string GetDisplayNumberTopic(int deviceIndex) => VirtualEsp32Topics.DisplayNumber(baseTopic, deviceIndex);
 
+    public string GetDisplayLevelTopic(int deviceIndex) => VirtualEsp32Topics.DisplayLevel(baseTopic, deviceIndex);
+
+    public string GetDisplayTextTopic(int deviceIndex) => VirtualEsp32Topics.DisplayText(baseTopic, deviceIndex);
+
+    public string GetDisplayDigitTopic(int deviceIndex, int position) => VirtualEsp32Topics.DisplayDigit(baseTopic, deviceIndex, position);
+
     public string GetDisplay6TimeTopic(int deviceIndex) => VirtualEsp32Topics.Display6Time(baseTopic, deviceIndex);
 
     public string GetDisplay6NumberTopic(int deviceIndex) => VirtualEsp32Topics.Display6Number(baseTopic, deviceIndex);
@@ -153,6 +159,12 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
     }
 
     public IReadOnlyDictionary<int, string> DisplayValues { get; private set; } = new Dictionary<int, string>();
+
+    public IReadOnlyDictionary<int, int> DisplayLevels { get; private set; } = new Dictionary<int, int>();
+
+    public IReadOnlyDictionary<int, string> DisplayTexts { get; private set; } = new Dictionary<int, string>();
+
+    public IReadOnlyDictionary<int, IReadOnlyDictionary<int, char>> DisplayDigits { get; private set; } = new Dictionary<int, IReadOnlyDictionary<int, char>>();
 
     public IReadOnlyDictionary<int, string> Display6Values { get; private set; } = new Dictionary<int, string>();
 
@@ -264,6 +276,7 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
 
             await RegisterTopicsAsync();
             await PublishAliveAsync();
+            await PublishAsync($"{baseTopic}/started", "STARTED");
 
             heartbeatCancellation = new CancellationTokenSource();
             heartbeatTask = SendHeartbeatsAsync(heartbeatCancellation.Token);
@@ -330,6 +343,9 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             baseTopic = string.Empty;
             connectedDevices = new();
             DisplayValues = new Dictionary<int, string>();
+            DisplayLevels = new Dictionary<int, int>();
+            DisplayTexts = new Dictionary<int, string>();
+            DisplayDigits = new Dictionary<int, IReadOnlyDictionary<int, char>>();
             Display6Values = new Dictionary<int, string>();
             LcdDisplayValues = new Dictionary<int, string>();
             lock (oledSync) oledStates = new Dictionary<int, VirtualOledState>();
@@ -803,7 +819,50 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         {
             bool isTime = string.Equals(topic, sixDigits ? GetDisplay6TimeTopic(display.Key) : GetDisplayTimeTopic(display.Key), StringComparison.OrdinalIgnoreCase);
             bool isNumber = string.Equals(topic, sixDigits ? GetDisplay6NumberTopic(display.Key) : GetDisplayNumberTopic(display.Key), StringComparison.OrdinalIgnoreCase);
-            if (!isTime && !isNumber) continue;
+            bool isLevel = !sixDigits && string.Equals(topic, GetDisplayLevelTopic(display.Key), StringComparison.OrdinalIgnoreCase);
+            bool isText = !sixDigits && string.Equals(topic, GetDisplayTextTopic(display.Key), StringComparison.OrdinalIgnoreCase);
+            int position = sixDigits ? 0 : Enumerable.Range(1, 4).FirstOrDefault(index => string.Equals(topic, GetDisplayDigitTopic(display.Key, index), StringComparison.OrdinalIgnoreCase));
+            if (position != 0)
+            {
+                if (payload.Length == 1 && (payload[0] == ' ' || payload[0] is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z'))
+                {
+                    var digits = DisplayDigits.TryGetValue(display.Key, out var current) ? new Dictionary<int, char>(current) : new Dictionary<int, char>();
+                    digits[position] = payload[0];
+                    DisplayDigits = new Dictionary<int, IReadOnlyDictionary<int, char>>(DisplayDigits) { [display.Key] = digits };
+                    StateChanged?.Invoke();
+                }
+                else logger.LogWarning("Invalid display digit received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+                return true;
+            }
+            if (!isTime && !isNumber && !isLevel && !isText) continue;
+            if (isText)
+            {
+                if (Regex.IsMatch(payload, @"\A[A-Za-z0-9]{1,32}\z", RegexOptions.CultureInvariant))
+                {
+                    DisplayTexts = new Dictionary<int, string>(DisplayTexts) { [display.Key] = payload };
+                    ClearDisplayDigits(display.Key);
+                    var levels = new Dictionary<int, int>(DisplayLevels);
+                    levels.Remove(display.Key);
+                    DisplayLevels = levels;
+                    StateChanged?.Invoke();
+                }
+                else logger.LogWarning("Invalid display text received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+                return true;
+            }
+            if (isLevel)
+            {
+                if (int.TryParse(payload.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int level) && level is >= 0 and <= 100)
+                {
+                    DisplayLevels = new Dictionary<int, int>(DisplayLevels) { [display.Key] = level };
+                    ClearDisplayDigits(display.Key);
+                    var texts = new Dictionary<int, string>(DisplayTexts);
+                    texts.Remove(display.Key);
+                    DisplayTexts = texts;
+                    StateChanged?.Invoke();
+                }
+                else logger.LogWarning("Invalid display level received by virtual ESP32 {MacAddress} on {Topic}: {Payload}", MacAddress, topic, payload);
+                return true;
+            }
 
             string value = isNumber ? payload.Trim() : payload;
             bool valid = isTime
@@ -815,7 +874,17 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
             {
                 var values = new Dictionary<int, string>(displays) { [display.Key] = value };
                 if (sixDigits) Display6Values = values;
-                else DisplayValues = values;
+                else
+                {
+                    DisplayValues = values;
+                    ClearDisplayDigits(display.Key);
+                    var levels = new Dictionary<int, int>(DisplayLevels);
+                    levels.Remove(display.Key);
+                    DisplayLevels = levels;
+                    var texts = new Dictionary<int, string>(DisplayTexts);
+                    texts.Remove(display.Key);
+                    DisplayTexts = texts;
+                }
                 StateChanged?.Invoke();
             }
             else
@@ -827,9 +896,19 @@ public sealed class VirtualEsp32SimulatorService : IAsyncDisposable
         return false;
     }
 
+    private void ClearDisplayDigits(int deviceIndex)
+    {
+        var digits = new Dictionary<int, IReadOnlyDictionary<int, char>>(DisplayDigits);
+        digits.Remove(deviceIndex);
+        DisplayDigits = digits;
+    }
+
     private void ResetDisplayValues()
     {
         DisplayValues = CreateDisplayValues("TM1637_4", "00:00");
+        DisplayLevels = new Dictionary<int, int>();
+        DisplayTexts = new Dictionary<int, string>();
+        DisplayDigits = new Dictionary<int, IReadOnlyDictionary<int, char>>();
         Display6Values = CreateDisplayValues("TM1637_6", "00:00:00");
     }
 

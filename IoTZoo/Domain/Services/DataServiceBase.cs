@@ -264,6 +264,10 @@ public class DataServiceBase(IOptions<AppSettings> options, ILogger<DataServiceB
       {
          SqliteConnection connection = new SqliteConnection(ConnectionString);
          connection.Open();
+         // Safe with WAL and avoids a disk flush for every received MQTT message.
+         using SqliteCommand command = connection.CreateCommand();
+         command.CommandText = "pragma synchronous = normal;";
+         command.ExecuteNonQuery();
          return connection;
       }
 

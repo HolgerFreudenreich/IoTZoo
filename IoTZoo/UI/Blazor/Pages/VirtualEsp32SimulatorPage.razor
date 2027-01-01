@@ -128,10 +128,13 @@
    @foreach (var display in instance.DisplayValues.OrderBy(item => item.Key))
    {
       <MudPaper Class="pa-4" Style="max-width: 500px">
-         <TM1637_4Display Value="@display.Value" Label="@($"Virtual TM1637 #{display.Key}")" />
+         <TM1637_4Display Value="@display.Value" Level="@(instance.DisplayLevels.TryGetValue(display.Key, out var level) ? level : (int?)null)" Text="@(instance.DisplayTexts.TryGetValue(display.Key, out var text) ? text : null)" DigitOverrides="@(instance.DisplayDigits.TryGetValue(display.Key, out var digits) ? digits : null)" Label="@($"Virtual TM1637 #{display.Key}")" />
          <MudText>Time topic: @instance.GetDisplayTimeTopic(display.Key)</MudText>
          <MudText>Number topic: @instance.GetDisplayNumberTopic(display.Key)</MudText>
-         <MudText>Last received value: @display.Value</MudText>
+         <MudText>Level topic: @instance.GetDisplayLevelTopic(display.Key)</MudText>
+         <MudText>Text topic: @instance.GetDisplayTextTopic(display.Key)</MudText>
+         <MudText>Digit topics: @instance.GetDisplayDigitTopic(display.Key, 1) through @instance.GetDisplayDigitTopic(display.Key, 4)</MudText>
+         <MudText>Last received value: @(instance.DisplayLevels.TryGetValue(display.Key, out var currentLevel) ? $"level {currentLevel}%" : instance.DisplayTexts.TryGetValue(display.Key, out var currentText) ? currentText : display.Value)</MudText>
       </MudPaper>
    }
    @foreach (var display in instance.Display6Values.OrderBy(item => item.Key))

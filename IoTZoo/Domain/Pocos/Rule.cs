@@ -18,6 +18,7 @@ public enum TriggerCondition
 {
     Always = 0,
     FireOnSourcePayloadChanged = 1,
+    FireOnce = 2,
 }
 
 public class Rule : BasePoco

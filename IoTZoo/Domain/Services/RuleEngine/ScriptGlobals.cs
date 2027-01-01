@@ -14,6 +14,11 @@ namespace Domain.Services.RuleEngine;
 
 public sealed class ScriptGlobals(ScriptStateStore store, string scriptName)
 {
+    /// <summary>
+    /// Values of the literal call arguments, see <see cref="CompiledScriptCache"/>.
+    /// </summary>
+    public object[] __args { get; set; } = [];
+
     public string UpdateState(string key, Func<string?, (string State, string Result)> update) =>
         store.Update(scriptName, key, update);
 }

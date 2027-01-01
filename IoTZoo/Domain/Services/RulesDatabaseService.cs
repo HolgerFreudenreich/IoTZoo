@@ -113,6 +113,12 @@ public class RulesDatabaseService : DataServiceBase, IRulesCrudService
       }
    }
 
+   public async Task<bool> TryDisableEnabledRuleAsync(int ruleId)
+   {
+      int rows = await Db.ExecuteAsync($"update {FullQualifiedTableName} set enabled = false where rule_id = @RuleId and enabled = true", new { RuleId = ruleId });
+      return rows == 1;
+   }
+
    public async Task Delete(Rule rule)
    {
       try

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 160" role="img" aria-label="@(ShowButton ? "ESP32 3V3 to TM1637 VCC, ESP32 GND to TM1637 GND and button ground" : "ESP32 3V3 to TM1637 VCC, ESP32 GND to TM1637 GND")" style="width:100%;max-width:700px;background:white;">
+   <g fill="none" stroke-width="4">
+      <path data-connection="3V3-VCC" d="M 175 40 H 485" stroke="#c62828" />
+      <path data-connection="GND-GND" d="M 175 85 H 485" stroke="#444" />
+      @if (ShowButton)
+      {
+         <path data-connection="GND-button" d="M 300 85 V 130 H 485" stroke="#444" />
+      }
+   </g>
+   <g fill="#222" font-family="sans-serif" font-size="16">
+      <text x="10" y="45">ESP32 3V3</text><text x="10" y="90">ESP32 GND</text>
+      <text x="495" y="45">TM1637 VCC</text><text x="495" y="90">TM1637 GND</text>@if (ShowButton)
+      {
+         <g><text x="495" y="135">Button contact</text></g>
+      }
+   </g>
+</svg>
+
+@code {
+   [Parameter]
+   public bool ShowButton { get; set; } = true;
+}

@@ -34,6 +34,7 @@ namespace Domain.Services.RuleEngine
     public class ExpressionEvaluationService : IExpressionEvaluationService
     {
         protected IPrepareTargetPayload PrepareTargetPayload;
+        private readonly TimeProvider clock;
 
         protected ICalculationService CalculationService { get; set; }
 
@@ -46,8 +47,10 @@ namespace Domain.Services.RuleEngine
                                            ICalculationService calculationService,
                                            IScriptCrudService scriptCrudService,
                                            IScriptService scriptService,
-                                           IExpressionParser expressionParser)
+                                           IExpressionParser expressionParser,
+                                           TimeProvider? timeProvider = null)
         {
+            clock = timeProvider ?? TimeProvider.System;
             PrepareTargetPayload = prepareTargetPayload;
             CalculationService = calculationService;
             ScriptCrudService = scriptCrudService;
@@ -146,6 +149,9 @@ namespace Domain.Services.RuleEngine
                 expressionEvaluationResult.Protocol = "no expressions ➔ treat as positiv evaluated";
                 return expressionEvaluationResult; // treat as evaluated.
             }
+
+            if (TimeCountdownOperation.TryEvaluateTimerCondition(expressions, clock, out bool timerMatches))
+                return new ExpressionEvaluationResult { Matches = timerMatches, Result = timerMatches, Protocol = $"Timer condition: {timerMatches}" };
 
             // does expression contain multiple expressions?
 

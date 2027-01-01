@@ -1,0 +1,84 @@
+@using IotZoo.Services
+@inject AiProviderSettingsService Settings
+@inject ILogger<AiProviderSettingsEditor> Logger
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h5">AI project assistant</MudText>
+<MudPaper Class="pa-6" Width="1200px" Elevation="2">
+   <MudStack>
+      <MudText>Configure an OpenAI-compatible chat-completions provider. Descriptions entered in the assistant are sent to this endpoint. Only use a provider you trust.</MudText>
+      @if (unreadable)
+      {
+         <MudAlert Severity="Severity.Error">AI settings could not be read. They remain unchanged unless you explicitly replace them and enter all values again.</MudAlert>
+         <MudSwitch @bind-Value="replaceUnreadable" Label="Replace unreadable AI settings" Disabled="@busy" />
+      }
+      <MudTextField T="string" Label="Chat-completions endpoint" @bind-Value="endpoint" Disabled="@busy" HelperText="Full HTTPS URL; HTTP is allowed only for localhost" />
+      <MudTextField T="string" Label="Model" @bind-Value="model" Disabled="@busy" HelperText="The model must support JSON object responses" />
+      <MudNumericField T="int" Label="AI request timeout (seconds)" @bind-Value="timeoutSeconds" Min="1" Max="86400" Disabled="@busy" HelperText="1–86400 seconds; applies to new requests" />
+      <MudTextField T="string" Label="API key" InputType="InputType.Password" autocomplete="new-password" @bind-Value="apiKey" Disabled="@busy" HelperText="@(hasKey ? "A key is configured. Leave empty to retain it, or enter a new one." : "Enter the API key.")" />
+      <MudText Typo="Typo.body2">The key is encrypted at rest using the configured IoTZoo encryption key. Changing the endpoint sends the configured key to the new provider. AI settings are not included in Settings export or import.</MudText>
+      <MudButton Variant="Variant.Filled" Color="Color.Primary" Style="width:180px" Disabled="@(busy || (unreadable && !replaceUnreadable))" OnClick="SaveAsync">Save AI settings</MudButton>
+   </MudStack>
+</MudPaper>
+
+@code {
+   private string endpoint = string.Empty;
+   private string model = string.Empty;
+   private string apiKey = string.Empty;
+   private int timeoutSeconds = AiProviderSettings.DefaultTimeoutSeconds;
+   private bool hasKey;
+   private bool unreadable;
+   private bool replaceUnreadable;
+   private bool busy;
+
+   protected override async Task OnInitializedAsync()
+   {
+      try
+      {
+         var current = await Settings.LoadAsync();
+         endpoint = current.Endpoint;
+         model = current.Model;
+         timeoutSeconds = current.TimeoutSeconds;
+         hasKey = !string.IsNullOrEmpty(current.ApiKey);
+      }
+      catch (Exception ex)
+      {
+         Logger.LogError("Could not load AI settings: {ErrorType}", ex.GetType().Name);
+         unreadable = true;
+         Snackbar.Add("AI settings could not be read. The saved settings were not changed.", Severity.Error);
+      }
+   }
+
+   private async Task SaveAsync()
+   {
+      busy = true;
+      try
+      {
+         if (unreadable && !replaceUnreadable)
+            throw new InvalidOperationException("Select replacement before changing unreadable AI settings.");
+         string key = apiKey;
+         if (string.IsNullOrEmpty(key) && !unreadable)
+            key = (await Settings.LoadAsync()).ApiKey;
+         await Settings.SaveAsync(new AiProviderSettings { Endpoint = endpoint, Model = model, ApiKey = key, TimeoutSeconds = timeoutSeconds });
+         apiKey = string.Empty;
+         hasKey = true;
+         unreadable = false;
+         replaceUnreadable = false;
+         Snackbar.Add("AI settings saved. New requests use them immediately.", Severity.Success);
+      }
+      catch (AiProviderSettingsException ex)
+      {
+         Logger.LogWarning("AI settings could not be saved: {Error}", ex.Message);
+         Snackbar.Add(ex.Message, Severity.Error);
+      }
+      catch (Exception ex)
+      {
+         Logger.LogError("Could not save AI settings: {ErrorType}", ex.GetType().Name);
+         Snackbar.Add("Could not save AI settings. Check the application log.", Severity.Error);
+      }
+      finally
+      {
+         busy = false;
+      }
+   }
+}

@@ -32,10 +32,10 @@
          {
             <polygon points="@SegmentPoints[segment]" fill="@(IsSegmentOn(digit, segment) ? SegmentColor : UnlitColor)" />
          }
-         <circle cx="55" cy="82" r="4" fill="@(decimalPosition == digit ? SegmentColor : UnlitColor)" />
+         <circle cx="55" cy="82" r="4" fill="@(decimalPosition == digit && !IsDigitOverridden(digit) ? SegmentColor : UnlitColor)" />
       </g>
    }
-   <g fill="@(showColon ? SegmentColor : UnlitColor)">
+   <g fill="@(showColon && !IsDigitOverridden(1) ? SegmentColor : UnlitColor)">
       <circle cx="204" cy="97" r="5" />
       <circle cx="204" cy="138" r="5" />
    </g>
