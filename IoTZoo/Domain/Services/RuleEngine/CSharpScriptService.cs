@@ -29,6 +29,9 @@ public class CSharpScriptService : IScriptService
     private readonly IDataTransferService dataTransferService;
     private readonly IMqttPublisher mqttPublisher;
     private readonly ScriptStateStore state = new();
+    private readonly CompiledScriptCache compiledScripts = new(GetScriptOptions());
+
+    public int CompiledScriptCount => compiledScripts.Count;
 
     public CSharpScriptService(ILogger<CSharpScriptService> logger, IScriptCrudService scriptCrudService,
                                IProjectCrudService projectService, IDataTransferService dataTransferService,
@@ -55,23 +58,16 @@ public class CSharpScriptService : IScriptService
 
     public async Task<string> ProcessScript(Pocos.Script script, string inputData)
     {
-         string? baseCode = script.SourceCode;
+         if (string.IsNullOrEmpty(script.SourceCode))
+         {
+             Logger.LogError($"Script {script.ScriptName} has no code!");
+         }
 
-        string sourceCode = string.IsNullOrEmpty(inputData)
-           ? baseCode + $"{Environment.NewLine}return {script.ScriptName}();"
-           : baseCode + $"{Environment.NewLine}return {script.ScriptName}({inputData});";
-        ScriptOptions scriptOptions = GetScriptOptions();
-
-        if (string.IsNullOrEmpty(sourceCode))
-        {
-            Logger.LogError($"Script {script.ScriptName} has no code!");
-        }
-
-        object? result;
-        try
-        {
-            result = await CSharpScript.EvaluateAsync(sourceCode, scriptOptions, new ScriptGlobals(state, script.ScriptName));
-        }
+         object? result;
+         try
+         {
+             result = await compiledScripts.RunAsync(script.SourceCode, script.ScriptName, inputData ?? string.Empty, new ScriptGlobals(state, script.ScriptName));
+         }
         catch (Exception ex)
         {
             await PublishExceptionAsync(script, ex);
@@ -142,13 +138,13 @@ public class CSharpScriptService : IScriptService
         }
     }
 
-    private ScriptOptions GetScriptOptions()
-    {
-        ScriptOptions scriptOptions = ScriptOptions.Default.AddReferences(typeof(JsonSerializer).Assembly).
-                                                                          AddReferences(typeof(MudBlazor.Color).Assembly).
-                                                                          AddReferences(typeof(ScriptGlobals).Assembly).
-                                                                          AddImports("System.Text.Json").
-                                                                          AddImports("MudBlazor");
-        return scriptOptions;
-    }
+    // Creating the references reads the assembly metadata, therefore only once.
+    private static readonly Lazy<ScriptOptions> defaultOptions = new(() =>
+        ScriptOptions.Default.AddReferences(typeof(JsonSerializer).Assembly).
+                              AddReferences(typeof(MudBlazor.Color).Assembly).
+                              AddReferences(typeof(ScriptGlobals).Assembly).
+                              AddImports("System.Text.Json").
+                              AddImports("MudBlazor"));
+
+    public static ScriptOptions GetScriptOptions() => defaultOptions.Value;
 }

@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace IotZoo.Components;
 
-public abstract class TM1637DisplayBase : ComponentBase
+public abstract class TM1637DisplayBase : ComponentBase, IDisposable
 {
     protected string UnlitColor { get; private set; } = string.Empty;
 
@@ -38,7 +38,20 @@ public abstract class TM1637DisplayBase : ComponentBase
         0x6d, 0x7d, 0x07, 0x7f, 0x6f
     ];
 
+    private static readonly byte[] UppercaseSegments =
+    [
+        0x77, 0x7c, 0x39, 0x5e, 0x79, 0x71, 0x3d, 0x76, 0x06, 0x1e, 0x72, 0x38, 0x33,
+        0x37, 0x3f, 0x73, 0x67, 0x31, 0x6d, 0x78, 0x3e, 0x3e, 0x3c, 0x76, 0x6e, 0x5b
+    ];
+    private static readonly byte[] LowercaseSegments =
+    [
+        0x5f, 0x7c, 0x58, 0x5e, 0x7b, 0x71, 0x6f, 0x74, 0x04, 0x0e, 0x70, 0x18, 0x27,
+        0x54, 0x5c, 0x73, 0x67, 0x50, 0x6d, 0x78, 0x1c, 0x1c, 0x1e, 0x76, 0x6e, 0x5b
+    ];
+
     private string displayText = string.Empty;
+    private string? scrollingText;
+    private CancellationTokenSource? scrollCancellation;
     private string accessibleValue = "0";
     protected int decimalPosition = -1;
     protected bool showColon;
@@ -53,6 +66,15 @@ public abstract class TM1637DisplayBase : ComponentBase
 
     [Parameter]
     public string Value { get; set; } = "0";
+
+    [Parameter]
+    public int? Level { get; set; }
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public IReadOnlyDictionary<int, char>? DigitOverrides { get; set; }
 
     [Parameter]
     public bool LeadingZeros { get; set; }
@@ -72,7 +94,8 @@ public abstract class TM1637DisplayBase : ComponentBase
     [Parameter]
     public int? Width { get; set; }
 
-    protected string AccessibleLabel => $"TM1637 display: {accessibleValue}";
+    protected string AccessibleLabel => $"TM1637 display: {accessibleValue}" +
+        (DigitOverrides is { Count: > 0 } ? "; " + string.Join(", ", DigitOverrides.OrderBy(item => item.Key).Select(item => $"position {item.Key}: {item.Value}")) : string.Empty);
 
     protected string DisplayStyle => DisplayDimensions.Style(Width, Height, VisibleWidth, 231);
 
@@ -120,6 +143,37 @@ public abstract class TM1637DisplayBase : ComponentBase
         showColon = false;
         showSecondsColon = false;
         decimalPosition = -1;
+        if (scrollingText != Text || Level is not null)
+        {
+            scrollCancellation?.Cancel();
+            scrollCancellation?.Dispose();
+            scrollCancellation = null;
+            scrollingText = Level is null ? Text : null;
+        }
+        if (Level is int level)
+        {
+            if (level is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(Level));
+            accessibleValue = $"level {level}%";
+            displayText = new string(' ', DigitCount);
+            return;
+        }
+        if (Text is not null)
+        {
+            if (!Regex.IsMatch(Text, @"\A[A-Za-z0-9]{1,32}\z", RegexOptions.CultureInvariant))
+                throw new ArgumentException("Text must contain one to 32 ASCII letters or digits.", nameof(Text));
+            accessibleValue = Text;
+            if (Text.Length > DigitCount)
+            {
+                if (scrollCancellation is null)
+                {
+                    scrollCancellation = new CancellationTokenSource();
+                    displayText = new string(' ', DigitCount - 1) + Text[0];
+                    _ = ScrollAsync(Text, scrollCancellation.Token);
+                }
+            }
+            else displayText = Text.PadRight(DigitCount);
+            return;
+        }
         ValueFormat format = GetValueFormat(Value, DigitCount);
 
         if (format == ValueFormat.Time)
@@ -152,10 +206,52 @@ public abstract class TM1637DisplayBase : ComponentBase
         accessibleValue = Value;
     }
 
+    private async Task ScrollAsync(string text, CancellationToken token)
+    {
+        string frames = new string(' ', DigitCount - 1) + text + new string(' ', DigitCount);
+        try
+        {
+            for (int offset = 1; offset <= text.Length + DigitCount - 1; offset++)
+            {
+                await Task.Delay(200, token);
+                int current = offset;
+                await InvokeAsync(() => { displayText = frames.Substring(current, DigitCount); StateHasChanged(); });
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    public void Dispose()
+    {
+        scrollCancellation?.Cancel();
+        scrollCancellation?.Dispose();
+    }
+
     protected bool IsSegmentOn(int digit, int segment)
     {
-        char character = displayText[digit];
-        int mask = character == '-' ? 0x40 : character is >= '0' and <= '9' ? DigitSegments[character - '0'] : 0;
+        int mask;
+        if (DigitOverrides is not null && DigitOverrides.TryGetValue(digit + 1, out char overridden))
+        {
+            mask = CharacterMask(overridden);
+        }
+        else if (Level is int level)
+        {
+            int bars = level * (DigitCount * 2) / 100;
+            if (bars == 0 && level > 0) bars = 1;
+            int left = bars - digit * 2;
+            mask = left > 1 ? 0x36 : left == 1 ? 0x30 : 0;
+        }
+        else
+        {
+            mask = CharacterMask(displayText[digit]);
+        }
         return (mask & (1 << segment)) != 0;
     }
+
+    protected bool IsDigitOverridden(int digit) => DigitOverrides?.ContainsKey(digit + 1) == true;
+
+    private static int CharacterMask(char character) =>
+        character == '-' ? 0x40 : character is >= '0' and <= '9' ? DigitSegments[character - '0']
+        : character is >= 'A' and <= 'Z' ? UppercaseSegments[character - 'A']
+        : character is >= 'a' and <= 'z' ? LowercaseSegments[character - 'a'] : 0;
 }

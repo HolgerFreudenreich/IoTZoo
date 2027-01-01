@@ -23,6 +23,16 @@ public static class VirtualEsp32Topics
 
     public static string DisplayNumber(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_4/{deviceIndex}/number";
 
+    public static string DisplayLevel(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_4/{deviceIndex}/level";
+
+    public static string DisplayText(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_4/{deviceIndex}/text";
+
+    public static string DisplayDigit(string baseTopic, int deviceIndex, int position)
+    {
+        if (position is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(position));
+        return $"{baseTopic}/tm1637_4/{deviceIndex}/digit/{position}";
+    }
+
     public static string Display6Time(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_6/{deviceIndex}/time";
 
     public static string Display6Number(string baseTopic, int deviceIndex) => $"{baseTopic}/tm1637_6/{deviceIndex}/number";
@@ -64,6 +74,7 @@ public static class VirtualEsp32Topics
         var topics = new List<KnownTopic>
         {
             new() { Topic = $"{baseTopic}/{TopicConstants.REGISTER_MICROCONTROLLER}", Description = "Registers the known topics of the virtual microcontroller.", MessageDirection = MessageDirection.Inbound },
+            new() { Topic = $"{baseTopic}/started", Description = "Virtual microcontroller started.", MessageDirection = MessageDirection.Inbound },
             new() { Topic = $"{baseTopic}/{TopicConstants.ALIVE}", Description = "Alive message of the virtual microcontroller.", MessageDirection = MessageDirection.Inbound },
             new() { Topic = $"{baseTopic}/{TopicConstants.ALIVE_ACK}", Description = "Acknowledgement of the alive message.", MessageDirection = MessageDirection.Outbound }
         };
@@ -87,6 +98,13 @@ public static class VirtualEsp32Topics
                 Description = $"Send a number to TM1637 {digits} digits LCD display with index {index}.",
                 MessageDirection = MessageDirection.Outbound
             });
+            if (!sixDigits)
+            {
+                topics.Add(new KnownTopic { Topic = DisplayLevel(baseTopic, index), Description = $"Send a level from 0 to 100 to TM1637 display {index}.", MessageDirection = MessageDirection.Outbound });
+                topics.Add(new KnownTopic { Topic = DisplayText(baseTopic, index), Description = $"Send up to four letters or digits to TM1637 display {index}.", MessageDirection = MessageDirection.Outbound });
+                for (int position = 1; position <= 4; position++)
+                    topics.Add(new KnownTopic { Topic = DisplayDigit(baseTopic, index, position), Description = $"Write one ASCII letter, digit or space to position {position} (1 = leftmost).", MessageDirection = MessageDirection.Outbound });
+            }
         }
         foreach (int index in devices.Where(device => device.IsEnabled && device.DeviceIndex is >= 0 &&
                       string.Equals(device.DeviceType, "LCD160x", StringComparison.OrdinalIgnoreCase))

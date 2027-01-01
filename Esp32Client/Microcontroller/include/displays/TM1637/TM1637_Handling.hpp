@@ -46,6 +46,8 @@ namespace IotZoo
 
         static void callMqttbackOnReceivedDataTm1637Text(const String& topic, const String& message);
 
+        static void callbackMqttOnReceivedDataTm1637Digit(const String& topic, const String& message);
+
         static void callbackMqttOnReceivedDataTm1637Level(const String& topic, const String& message);
 
         static void callbackMqttOnReceivedDataTm1637Temperature(const String& topic, const String& message);

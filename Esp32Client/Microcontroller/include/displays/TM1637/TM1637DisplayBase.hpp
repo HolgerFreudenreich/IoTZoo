@@ -63,6 +63,21 @@ namespace IotZoo
                                 "Send a text to TM1637 " + displayType + " digits LCD display with index " + String(deviceIndex) + ".",
                                 MessageDirection::IotZooClientOutbound);
 
+            if (getDisplayType() == Tm1637DisplayType::Digits4)
+            {
+                for (int position = 1; position <= 4; ++position)
+                    topics.emplace_back(baseTopic + "/tm1637_4/" + String(deviceIndex) + "/digit/" + String(position),
+                                        "Write one ASCII letter, digit or space to this position (1 = leftmost).",
+                                        MessageDirection::IotZooClientOutbound);
+            }
+            else if (getDisplayType() == Tm1637DisplayType::Digits6)
+            {
+                for (int position = 1; position <= 6; ++position)
+                    topics.emplace_back(baseTopic + "/tm1637_6/" + String(deviceIndex) + "/digit/" + String(position),
+                                        "Write one ASCII letter, digit or space to this position (1 = leftmost).",
+                                        MessageDirection::IotZooClientOutbound);
+            }
+
             topics.emplace_back(baseTopic + "/tm1637_" + displayType + "/" + String(deviceIndex) + "/level",
                                 "Use TM1637 " + displayType + " digits LCD display with index " + String(deviceIndex) + " to indicate a level between 0 and 100.",
                                 MessageDirection::IotZooClientOutbound);

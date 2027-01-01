@@ -307,7 +307,16 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
             rule.ExpressionEvaluationResult = expressionEvaluationResult.Matches;
             rule.ExpressionEvaluationProtocol = expressionEvaluationResult.Protocol;
 
-            await RulesService.Save(rule);
+            if (rule.TriggerCondition == TriggerCondition.FireOnce)
+            {
+                if (!rule.ExpressionEvaluationResult || !await RulesService.TryDisableEnabledRuleAsync(rule.RuleId))
+                    continue;
+                rule.Enabled = false;
+            }
+            else
+            {
+                await RulesService.Save(rule);
+            }
             if (rule.ExpressionEvaluationResult)
             {
                 var targetPayloads = await PublishTargetPayload(rule, topicEntry);
@@ -492,6 +501,12 @@ public class IotZooMqttClient : IIoTZooMqttClient, IDisposable
 
     private static IReadOnlyList<string> ExpandIntegerArrayTargetPayloads(string targetPayload)
     {
+        // Avoids a costly exception for every payload that is obviously not a JSON array.
+        if (!targetPayload.AsSpan().TrimStart().StartsWith("["))
+        {
+            return [targetPayload];
+        }
+
         try
         {
             using JsonDocument document = JsonDocument.Parse(targetPayload);

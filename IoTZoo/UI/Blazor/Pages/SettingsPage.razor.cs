@@ -16,6 +16,7 @@ using Domain.Interfaces.Crud;
 using Domain.Interfaces.MQTT;
 using Domain.Pocos;
 using Domain.Services;
+using IotZoo.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MQTTnet;
@@ -562,10 +563,10 @@ public class SettingsPageBase : PageBase
     {
         try
         {
-            List<Setting> settings = await SettingsService.GetAllSettings();
+            List<Setting> settings = (await SettingsService.GetAllSettings()).Where(setting => !IsAiProviderSetting(setting)).ToList();
             string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             await JSRuntime.InvokeVoidAsync("copyToClipboard", json);
-            Snackbar.Add($"{settings.Count} settings exported to clipboard.", MudBlazor.Severity.Success);
+            Snackbar.Add($"{settings.Count} settings exported to clipboard. AI provider settings are excluded.", MudBlazor.Severity.Success);
         }
         catch (Exception exception)
         {
@@ -588,8 +589,14 @@ public class SettingsPageBase : PageBase
             }
 
             int imported = 0;
+            int excluded = 0;
             foreach (Setting setting in settings)
             {
+                if (IsAiProviderSetting(setting))
+                {
+                    excluded++;
+                    continue;
+                }
                 var importedSetting = new Setting
                 {
                     Category = setting.Category,
@@ -603,13 +610,17 @@ public class SettingsPageBase : PageBase
                 imported++;
             }
 
-            Snackbar.Add($"{imported} settings imported. Restart the application to apply all changes.", MudBlazor.Severity.Success);
+            Snackbar.Add($"{imported} settings imported; {excluded} AI provider settings excluded. Restart the application to apply all changes.", MudBlazor.Severity.Success);
         }
         catch (Exception exception)
         {
             Snackbar.Add($"Import failed: {exception.GetBaseException().Message}", MudBlazor.Severity.Error);
         }
     }
+
+    private static bool IsAiProviderSetting(Setting setting) =>
+        string.Equals(setting.Category, AiProviderSettingsService.Category, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(setting.SettingKey, AiProviderSettingsService.Key, StringComparison.OrdinalIgnoreCase);
 
     private bool Validate()
     {

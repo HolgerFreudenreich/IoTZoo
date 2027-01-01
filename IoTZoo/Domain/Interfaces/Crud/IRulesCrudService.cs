@@ -32,5 +32,7 @@ public interface IRulesCrudService : IDataServiceBase
 
    public Task Delete(Rule rule);
 
+   Task<bool> TryDisableEnabledRuleAsync(int ruleId);
+
    Task<List<Rule>?> GetRulesByProject(Project? selectedProject);
 }

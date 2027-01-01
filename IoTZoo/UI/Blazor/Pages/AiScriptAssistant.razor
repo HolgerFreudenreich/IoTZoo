@@ -1,0 +1,87 @@
+@page "/AiScriptAssistant"
+@using IotZoo.Services
+@inject AiProjectPlanner Planner
+@inject AiScriptSaver Saver
+@inject ILogger<AiScriptAssistant> Logger
+
+<PageTitle>AI Script Assistant</PageTitle>
+<MudText Typo="Typo.h4">AI Script Assistant</MudText>
+<MudAlert Severity="Severity.Warning" Class="mt-3">AI-generated C# runs with the IoTZoo server's permissions and is not sandboxed. It can access files, the network and application data. Review and test code before saving or running it; do not use code you do not trust. Compilation checks syntax and references, not safety or correctness.</MudAlert>
+<MudText Class="mt-3">Describe the function you need. The request is sent to the configured AI provider. Do not include secrets. <MudLink Href="/Settings">AI settings</MudLink> | <MudLink Href="/Scripts">Scripts</MudLink> | <MudLink Href="/AiProjectAssistant">AI Project Assistant</MudLink></MudText>
+<MudTextField T="string" Label="What should the script do?" Value="@request" ValueChanged="RequestChanged" Lines="4" MaxLength="2000" Variant="Variant.Outlined" Disabled="@busy" Class="mt-4" />
+<MudButton OnClick="GenerateAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busy || string.IsNullOrWhiteSpace(request))" Class="mt-3">Generate script</MudButton>
+@if (busy)
+{
+    <div role="status" aria-live="polite" class="mt-3"><MudProgressCircular Indeterminate="true" Size="Size.Small" /> Working, please wait...</div>
+}
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-3">@error</MudAlert>
+}
+@if (message is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mt-3">@message</MudAlert>
+}
+@if (proposal is not null)
+{
+    <MudPaper Class="pa-4 mt-4" Outlined="true">
+        <MudText Typo="Typo.h6">What the AI understood</MudText>
+        <MudText>@proposal.Explanation</MudText>
+        <MudText Class="mt-3"><b>Script name:</b> @proposal.Name</MudText>
+        <MudText><b>Suggested rule target payload:</b> <code>@proposal.Example</code></MudText>
+        <MudText Typo="Typo.body2">Check the suggested call and replace its example arguments as needed. The script runs only when explicitly executed or when an enabled rule calls it.</MudText>
+        <MudText Typo="Typo.h6" Class="mt-3">Code for review</MudText>
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere;">@proposal.SourceCode</pre>
+        <MudCheckBox T="bool" @bind-Value="confirmed" Disabled="@busy" Label="I reviewed the generated code and accept the risks" />
+        <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busy || !confirmed || saved)" Class="mt-3">Save script</MudButton>
+    </MudPaper>
+}
+
+@code {
+    private string request = string.Empty;
+    private AiScriptProposal? proposal;
+    private bool busy;
+    private bool confirmed;
+    private bool saved;
+    private string? error;
+    private string? message;
+
+    private void RequestChanged(string value)
+    {
+        request = value;
+        proposal = null;
+        confirmed = false;
+        saved = false;
+        error = null;
+        message = null;
+    }
+
+    private async Task GenerateAsync()
+    {
+        busy = true;
+        proposal = null;
+        confirmed = false;
+        saved = false;
+        error = null;
+        message = null;
+        try { proposal = await Planner.GenerateScriptAsync(request); }
+        catch (Exception ex) { Logger.LogWarning("AI script generation failed: {ErrorType}", ex.GetType().Name); error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (proposal is null || !confirmed || saved || busy) return;
+        busy = true;
+        error = null;
+        message = null;
+        try
+        {
+            var script = await Saver.SaveAsync(proposal);
+            saved = true;
+            message = $"Script {script.ScriptName} was saved. It was not executed or added to a rule.";
+        }
+        catch (Exception ex) { Logger.LogError(ex, "Could not save AI script"); error = ex.Message; }
+        finally { busy = false; }
+    }
+}

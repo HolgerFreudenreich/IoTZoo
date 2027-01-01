@@ -52,15 +52,28 @@ public class VirtualEsp32SimulatorTests
         };
 
         var topics = VirtualEsp32Topics.Create("iotzoo/project/esp32/02:00:00:00:00:01", devices);
-        Assert.Equal(11, topics.Count);
+        Assert.Equal(24, topics.Count);
         Assert.Equal("iotzoo/project/esp32/02:00:00:00:00:01/register_microcontroller", topics[0].Topic);
+        Assert.Contains(topics, topic => topic.Topic == "iotzoo/project/esp32/02:00:00:00:00:01/started" && topic.MessageDirection == MessageDirection.Inbound);
         var displayTopics = topics.Where(topic => topic.Topic.Contains("/tm1637_4/")).ToArray();
         Assert.Equal(new[]
         {
             "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/time",
             "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/number",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/level",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/text",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/digit/1",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/digit/2",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/digit/3",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/0/digit/4",
             "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/time",
-            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/number"
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/number",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/level",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/text",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/digit/1",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/digit/2",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/digit/3",
+            "iotzoo/project/esp32/02:00:00:00:00:01/tm1637_4/3/digit/4"
         }, displayTopics.Select(topic => topic.Topic));
         Assert.All(displayTopics, topic => Assert.Equal(MessageDirection.Outbound, topic.MessageDirection));
         var sixTopics = topics.Where(topic => topic.Topic.Contains("/tm1637_6/")).ToArray();
@@ -220,9 +233,13 @@ public class VirtualEsp32SimulatorTests
             var updated = await ReadMessage(messages, $"{baseTopic}/register_microcontroller");
             var registration = JsonSerializer.Deserialize<KnownMicrocontroller>(updated.ConvertPayloadToString())!;
             var displayTopics = registration.KnownTopics!.Where(topic => topic.Topic.Contains("/tm1637_4/")).ToArray();
-            Assert.Equal(2, displayTopics.Length);
+            Assert.Equal(8, displayTopics.Length);
+            for (int position = 1; position <= 4; position++)
+                Assert.Contains(displayTopics, topic => topic.Topic == simulator.GetDisplayDigitTopic(2, position));
+            Assert.Contains(displayTopics, topic => topic.Topic == simulator.GetDisplayTextTopic(2));
             var displayTopic = Assert.Single(displayTopics, topic => topic.Topic.EndsWith("/time"));
             var numberTopic = Assert.Single(displayTopics, topic => topic.Topic.EndsWith("/number"));
+            Assert.Contains(displayTopics, topic => topic.Topic == simulator.GetDisplayLevelTopic(2));
             Assert.Equal($"{baseTopic}/tm1637_4/2/time", displayTopic.Topic);
             Assert.Equal(simulator.GetDisplayTimeTopic(2), displayTopic.Topic);
             Assert.Equal($"{baseTopic}/tm1637_4/2/number", numberTopic.Topic);
@@ -376,6 +393,14 @@ public class VirtualEsp32SimulatorTests
             await ReadMessage(messages, $"{baseTopic}/device_config");
             Assert.Equal("-1,2", simulator.DisplayValues[2]);
             Assert.False(simulator.DisplayValues.ContainsKey(3));
+            var levelDisplayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            simulator.StateChanged += () => { if (simulator.DisplayLevels.TryGetValue(2, out int level) && level == 50) levelDisplayed.TrySetResult(); };
+            await Publish(observer, simulator.GetDisplayLevelTopic(2), "50");
+            await levelDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await Publish(observer, simulator.GetDisplayLevelTopic(2), "101");
+            await Publish(observer, $"{baseTopic}/status", "device_config");
+            await ReadMessage(messages, $"{baseTopic}/device_config");
+            Assert.Equal(50, simulator.DisplayLevels[2]);
             var timeDisplayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             simulator.StateChanged += () =>
             {
@@ -385,6 +410,7 @@ public class VirtualEsp32SimulatorTests
             await Publish(observer, displayTopic.Topic, "08:15");
             await timeDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("08:15", simulator.DisplayValues[2]);
+            Assert.False(simulator.DisplayLevels.ContainsKey(2));
 
             await simulator.StopAsync();
             Assert.False(simulator.IsStarted);

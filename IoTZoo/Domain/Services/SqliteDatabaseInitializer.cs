@@ -61,6 +61,13 @@ public class SqliteDatabaseInitializer(IOptions<AppSettings> options,
         using SqliteConnection connection = new(absoluteConnectionString);
         connection.Open();
 
+        // WAL is persisted in the database file. Without it readers and writers block each other and the MQTT pipeline falls behind.
+        using (SqliteCommand journalCommand = connection.CreateCommand())
+        {
+            journalCommand.CommandText = "pragma journal_mode = wal;";
+            journalCommand.ExecuteNonQuery();
+        }
+
         using SqliteCommand existsCommand = connection.CreateCommand();
         existsCommand.CommandText = "select count(*) from sqlite_master where type = 'table' and name not like 'sqlite_%';";
         long tableCount = (long)(existsCommand.ExecuteScalar() ?? 0L);

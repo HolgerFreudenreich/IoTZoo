@@ -70,15 +70,21 @@ namespace IotZoo
                               [&](const String& json)
                               {
                                   debug(topicBeep + ": " + json);
-                                  StaticJsonDocument<2048> jsonDocument;
+                                  DynamicJsonDocument jsonDocument(8192);
 
                                   DeserializationError error = deserializeJson(jsonDocument, json);
                                   if (error)
                                   {
                                       publishError("deserializeJson() failed: " + String(error.c_str()));
+                                      return;
                                   }
 
                                   JsonArray arrActions = jsonDocument.as<JsonArray>();
+                                  if (arrActions.isNull() || arrActions.size() > 100)
+                                  {
+                                      publishError("Buzzer requires an array of at most 100 notes.");
+                                      return;
+                                  }
                                   for (JsonVariant value : arrActions)
                                   {
                                       u_int16_t frequencyHz = value["FrequencyHz"].as<u_int16_t>();

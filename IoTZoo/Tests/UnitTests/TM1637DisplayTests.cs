@@ -39,6 +39,66 @@ public class TM1637DisplayTests
         Assert.Equal($"TM1637 display: {value}", (string?)svg.Attribute("aria-label"));
     }
 
+    [Theory]
+    [InlineData(0, "0000000", "0000000")]
+    [InlineData(1, "0000110", "0000000")]
+    [InlineData(50, "0110110", "0000000")]
+    [InlineData(100, "0110110", "0110110")]
+    public async Task RendersLevelUsingFirmwareSegmentMasks(int level, string firstMask, string lastMask)
+    {
+        XElement svg = await Render(level: level);
+        XNamespace ns = "http://www.w3.org/2000/svg";
+        var digits = svg.Elements(ns + "g").Where(group => group.Attribute("transform") != null).ToArray();
+        string Mask(int digit) => string.Concat(digits[digit].Elements(ns + "polygon").Select(segment => (string?)segment.Attribute("fill") == "#ff7777" ? '1' : '0'));
+        Assert.Equal(firstMask, Mask(0));
+        Assert.Equal(lastMask, Mask(3));
+        Assert.Equal($"TM1637 display: level {level}%", (string?)svg.Attribute("aria-label"));
+    }
+
+    [Theory]
+    [InlineData("done", "0111101", "0011101", "0010101", "1101111")]
+    [InlineData("0000", "1111110", "1111110", "1111110", "1111110")]
+    public async Task RendersTextUsingFirmwareMasks(string text, string first, string second, string third, string fourth)
+    {
+        XElement svg = await Render(text: text);
+        XNamespace ns = "http://www.w3.org/2000/svg";
+        var digits = svg.Elements(ns + "g").Where(group => group.Attribute("transform") != null).ToArray();
+        Assert.Equal(new[] { first, second, third, fourth }, digits.Select(digit => string.Concat(digit.Elements(ns + "polygon").Select(segment => (string?)segment.Attribute("fill") == "#ff7777" ? '1' : '0'))));
+        Assert.Equal($"TM1637 display: {text}", (string?)svg.Attribute("aria-label"));
+    }
+
+    [Theory]
+    [InlineData(1, "1110111", "1101101", "1111001", "0110011")]
+    [InlineData(2, "0110000", "1110111", "1111001", "0110011")]
+    [InlineData(3, "0110000", "1101101", "1110111", "0110011")]
+    [InlineData(4, "0110000", "1101101", "1111001", "1110111")]
+    public async Task DigitOverrideChangesOnlySpecifiedPosition(int position, string first, string second, string third, string fourth)
+    {
+        XElement svg = await Render(value: "1234", overrides: new Dictionary<int, char> { [position] = 'A' });
+        XNamespace ns = "http://www.w3.org/2000/svg";
+        var digits = svg.Elements(ns + "g").Where(group => group.Attribute("transform") != null).ToArray();
+        Assert.Equal(new[] { first, second, third, fourth }, digits.Select(digit => string.Concat(digit.Elements(ns + "polygon").Select(segment => (string?)segment.Attribute("fill") == "#ff7777" ? '1' : '0'))));
+        Assert.Contains($"position {position}: A", (string?)svg.Attribute("aria-label"));
+    }
+
+    [Fact]
+    public async Task ScrollsLongTextInAndThenClears()
+    {
+        var services = new ServiceCollection().AddLogging();
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var root = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<TM1637_4Display>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TM1637_4Display.Text)] = "fertig" })));
+        string Masks(string html)
+        {
+            XNamespace ns = "http://www.w3.org/2000/svg";
+            return string.Join(" ", XElement.Parse(html).Elements(ns + "g").Where(group => group.Attribute("transform") != null)
+                .Select(group => string.Concat(group.Elements(ns + "polygon").Select(segment => (string?)segment.Attribute("fill") == "#ff7777" ? '1' : '0'))));
+        }
+        Assert.Equal("0000000 0000000 0000000 1000111", Masks(await renderer.Dispatcher.InvokeAsync(root.ToHtmlString)));
+        await Task.Delay(TimeSpan.FromSeconds(2.5), TestContext.Current.CancellationToken);
+        Assert.Equal("0000000 0000000 0000000 0000000", Masks(await renderer.Dispatcher.InvokeAsync(root.ToHtmlString)));
+    }
+
     private static void AssertSegments(XElement svg, string expected)
     {
         XNamespace ns = "http://www.w3.org/2000/svg";
@@ -245,7 +305,7 @@ public class TM1637DisplayTests
         Assert.Equal("Value", exception.ParamName);
     }
 
-    private static async Task<XElement> Render(string? value = "0", bool leadingZeros = false, int? height = null)
+    private static async Task<XElement> Render(string? value = "0", bool leadingZeros = false, int? height = null, int? level = null, string? text = null, IReadOnlyDictionary<int, char>? overrides = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -257,7 +317,10 @@ public class TM1637DisplayTests
             {
                 [nameof(TM1637_4Display.Value)] = value,
                 [nameof(TM1637_4Display.LeadingZeros)] = leadingZeros,
-                [nameof(TM1637_4Display.Height)] = height
+                [nameof(TM1637_4Display.Height)] = height,
+                [nameof(TM1637_4Display.Level)] = level,
+                [nameof(TM1637_4Display.Text)] = text,
+                [nameof(TM1637_4Display.DigitOverrides)] = overrides
             });
             var output = await renderer.RenderComponentAsync<TM1637_4Display>(parameters);
             return output.ToHtmlString();

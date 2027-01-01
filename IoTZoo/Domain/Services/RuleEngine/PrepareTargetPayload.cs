@@ -32,10 +32,17 @@ public class PrepareTargetPayload : IPrepareTargetPayload
 
    protected ICalculationService CalculationService { get; set; }
 
+   private readonly ButtonCountdownOperation buttonCountdown = new();
+   private readonly AlphabetDisplayOperation alphabetDisplay = new();
+
+   private readonly TimeProvider timeProvider;
+
    public PrepareTargetPayload(ILogger<PrepareTargetPayload> logger,
                                ICalculationService calculationService,
-                               IExpressionParser expressionParser)
+                               IExpressionParser expressionParser,
+                               TimeProvider? timeProvider = null)
    {
+      this.timeProvider = timeProvider ?? TimeProvider.System;
       Logger = logger;
       CalculationService = calculationService;
       ExpressionParser = expressionParser;
@@ -56,6 +63,18 @@ public class PrepareTargetPayload : IPrepareTargetPayload
    {
       if (null != expression)
       {
+         if (buttonCountdown.TryExecute(expression, payload, out var countdownResult))
+            return countdownResult;
+         if (alphabetDisplay.TryExecute(expression, out var letter))
+            return letter;
+         if (RandomNumberOperation.TryExecute(expression, out var randomNumber))
+            return randomNumber;
+         if (DisplayTextOperation.TryExecute(expression, out var displayText))
+            return displayText;
+         if (TimeCountdownOperation.TryExecute(expression, timeProvider, out var remaining))
+            return remaining;
+         if (TimeCountdownOperation.TryFormatHoursMinutes(expression, payload, out var hoursMinutes))
+            return hoursMinutes;
          expression = ReplaceInputWithPayload(expression, payload);
          expression = await ExpressionParser.ResolveExpression(expression);
 

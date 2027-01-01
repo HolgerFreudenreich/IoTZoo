@@ -95,6 +95,8 @@ namespace IotZoo
                     mqttClient->unsubscribe(prefix + "/number");
                     mqttClient->unsubscribe(prefix + "/time");
                     mqttClient->unsubscribe(prefix + "/text");
+                    for (int position = 1; position <= 4; ++position)
+                        mqttClient->unsubscribe(prefix + "/digit/" + String(position));
                     mqttClient->unsubscribe(prefix + "/level");
                     mqttClient->unsubscribe(prefix + "/temperature");
                 }
@@ -116,6 +118,15 @@ namespace IotZoo
             {
                 String topicTm1637 = baseTopic + "/tm1637_4/" + String(display.getDeviceIndex()) + "/text";
                 mqttClient->subscribe(topicTm1637, callMqttbackOnReceivedDataTm1637Text);
+            }
+
+            for (auto& display : displays1637)
+            {
+                for (int position = 1; position <= 4; ++position)
+                {
+                    String topic = baseTopic + "/tm1637_4/" + String(display.getDeviceIndex()) + "/digit/" + String(position);
+                    mqttClient->subscribe(topic, callbackMqttOnReceivedDataTm1637Digit);
+                }
             }
 
             for (auto& display : displays1637)
@@ -173,7 +184,8 @@ namespace IotZoo
 
             if (containsColon)
             {
-                dots = 64; // 01000000
+                dots             = 64; // 01000000
+                showLeadingZeros = true;
             }
             else
             {
@@ -308,6 +320,30 @@ namespace IotZoo
         }
     }
 
+    void TM1637_Handling::callbackMqttOnReceivedDataTm1637Digit(const String& topic, const String& message)
+    {
+        int digitMarker = topic.lastIndexOf("/digit/");
+        int indexStart = digitMarker < 0 ? -1 : topic.lastIndexOf('/', digitMarker - 1);
+        if (indexStart < 0 || digitMarker != indexStart + 2 || topic.length() != static_cast<unsigned int>(digitMarker + 8) ||
+            topic[indexStart + 1] < '0' || topic[indexStart + 1] > '9' || topic[digitMarker + 7] < '1' || topic[digitMarker + 7] > '4')
+        {
+            Serial.println("Invalid TM1637 digit topic: " + topic);
+            return;
+        }
+        TM1637* display = getDisplayByDeviceIndex(topic[indexStart + 1] - '0');
+        if (display == nullptr) return;
+        if (message.length() != 1 || !(message[0] == ' ' || (message[0] >= '0' && message[0] <= '9') ||
+            (message[0] >= 'A' && message[0] <= 'Z') || (message[0] >= 'a' && message[0] <= 'z')))
+        {
+            Serial.println("TM1637 digit requires one ASCII letter, digit or space.");
+            if (display->getMqttClient() != nullptr)
+                display->publishError("TM1637 digit requires one ASCII letter, digit or space.");
+            return;
+        }
+        display->setBrightness(0x0A, true);
+        display->showString(message.c_str(), 1, topic[digitMarker + 7] - '1');
+    }
+
     TM1637* TM1637_Handling::getDisplayByDeviceIndex(int index)
     {
         for (auto& display : displays1637)
@@ -393,6 +429,10 @@ namespace IotZoo
         {
             debug("Received internal MQTT message for text: " + String(payload));
             TM1637_Handling::callMqttbackOnReceivedDataTm1637Text(topic.c_str(), String(payload));
+        }
+        else if (strTopic.indexOf("/digit/") >= 0)
+        {
+            TM1637_Handling::callbackMqttOnReceivedDataTm1637Digit(topic.c_str(), String(payload));
         }
         else if (strTopic.endsWith("/level"))
         {

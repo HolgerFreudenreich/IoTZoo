@@ -86,8 +86,14 @@ builder.Services.AddSingleton<ISettingsCrudService, SettingsDatabaseService>();
 builder.Services.AddScoped<IAppLockService, AppLockService>();
 builder.Services.AddSingleton<IUnlockAttemptTracker, UnlockAttemptTracker>();
 builder.Services.AddSingleton<IProjectCrudService, ProjectDatabaseService>();
+builder.Services.AddSingleton<AiProviderSettingsService>();
+builder.Services.AddHttpClient<AiProjectPlanner>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(AiProjectPlanner.CreatePrimaryHandler);
+builder.Services.AddSingleton<AiProjectRuleSetup>();
+builder.Services.AddSingleton<AiScriptSaver>();
 builder.Services.AddSingleton<VirtualEsp32Store>();
 builder.Services.AddSingleton<VirtualEsp32Manager>();
+builder.Services.AddSingleton<AiVirtualProjectSetup>();
 builder.Services.AddSingleton<VirtualEsp32Demo1Setup>();
 builder.Services.AddSingleton<VirtualEsp32Demo2Setup>();
 builder.Services.AddSingleton<VirtualEsp32Demo3Setup>();
